@@ -4,65 +4,12 @@ import NotchPrompterCore
 import Observation
 import SwiftUI
 
-/// Built-in sample scripts matching deliverable verification scenarios.
-public enum SampleScriptPreset: String, CaseIterable, Identifiable, Sendable {
-    case traditionalChinese
-    case english
-    case mixedTerms
-
-    public var id: String { rawValue }
-
-    public var title: String {
-        switch self {
-        case .traditionalChinese:
-            return "繁中測試稿"
-        case .english:
-            return "英文測試稿"
-        case .mixedTerms:
-            return "中英夾雜測試稿"
-        }
-    }
-
-    public var language: RecognitionLanguage {
-        switch self {
-        case .traditionalChinese, .mixedTerms:
-            return .traditionalChineseTW
-        case .english:
-            return .englishUS
-        }
-    }
-
-    public var text: String {
-        switch self {
-        case .traditionalChinese:
-            return """
-            大家好，今天要分享的是即時語音提詞器的設計與實作。
-            這套工具會在螢幕瀏海下方顯示目前的講稿，幫助演講者維持自然的視線。
-            透過裝置端的語音辨識引擎，系統能夠即時追蹤目前朗讀到哪一句。
-            如果演講中途臨時需要補充幾句說明，提詞器也會保持穩定不亂跳。
-            當你需要分享整個桌面畫面時，只要按下快捷鍵就能立刻隱藏提詞視窗。
-            感謝大家的聆聽，接下來我們進入實際的系統展示環節。
-            """
-        case .english:
-            return """
-            Hello everyone, today we are introducing a notch teleprompter built natively for macOS.
-            The floating window stays right beneath the camera notch so you can maintain natural eye contact.
-            Using on-device speech recognition, the script advances smoothly as you finish each sentence.
-            All audio buffers and transcripts remain strictly in memory and are never written to disk.
-            Before sharing your entire desktop in a meeting, press the global shortcut to hide the overlay immediately.
-            Thank you for your attention, and let us walk through a live demonstration now.
-            """
-        case .mixedTerms:
-            return """
-            今天我們要展示如何用 SwiftUI 打造低干擾的桌面提詞器介面。
-            底層採用 Apple 的 SpeechAnalyzer 在裝置端進行即時語音對齊。
-            為了降低整體 Latency，我們在音訊串流與句尾判斷之間做了細緻的緩衝控制。
-            無論是在 Zoom 會議簡報，或是使用 WebRTC 進行線上直播，視線都能自然對準鏡頭。
-            當畫面需要切換到全螢幕簡報時，全域快捷鍵可以立即把提詞視窗隱藏起來。
-            以上是這次技術架構的重點分享，歡迎大家提出問題一起討論。
-            """
-        }
-    }
+/// Mutually exclusive session states preventing contradictory boolean combinations.
+public enum PrompterSessionState: Equatable, Sendable {
+    case idle
+    case manual
+    case voiceFollowing
+    case paused
 }
 
 /// Central @MainActor coordinator driving script segmentation, speech preflight,
@@ -80,20 +27,20 @@ public final class TeleprompterCoordinator {
     public var selectedLanguage: RecognitionLanguage {
         didSet {
             guard selectedLanguage != oldValue else { return }
-            Task { [weak self] in
-                await self?.refreshPreflight()
-            }
+            Task { [weak self] in await self?.refreshPreflight() }
         }
     }
 
     public var preflight: PreflightSnapshot = PreflightSnapshot()
 
-    public private(set) var isSessionActive: Bool = false
+    public private(set) var sessionState: PrompterSessionState = .idle
     public private(set) var isOverlayVisible: Bool = false
-    public private(set) var isVoiceFollowing: Bool = false
-    public private(set) var isPaused: Bool = false
-    public private(set) var isManualOnlyMode: Bool = false
     public private(set) var isOverlayHovered: Bool = false
+
+    public var isSessionActive: Bool { sessionState != .idle }
+    public var isVoiceFollowing: Bool { sessionState == .voiceFollowing }
+    public var isPaused: Bool { sessionState == .paused }
+    public var isManualOnlyMode: Bool { sessionState == .manual }
 
     public private(set) var dockMode: NotchDockMode = .dockedToNotch
     public private(set) var notchMetrics: NotchMetrics = .none
@@ -112,11 +59,7 @@ public final class TeleprompterCoordinator {
     }
 
     public var readingContext: ReadingContextSnapshot {
-        ReadingContextSnapshot.from(
-            sentences: sentences,
-            currentIndex: currentIndex,
-            isCompleted: isCompleted
-        )
+        ReadingContextSnapshot.from(sentences: sentences, currentIndex: currentIndex, isCompleted: isCompleted)
     }
 
     public var selectedScreenID: CGDirectDisplayID? = nil {
@@ -137,9 +80,7 @@ public final class TeleprompterCoordinator {
     }
 
     public var excludeFromCaptureAuxiliary: Bool = false {
-        didSet {
-            panelController.excludeFromCapture = excludeFromCaptureAuxiliary
-        }
+        didSet { panelController.excludeFromCapture = excludeFromCaptureAuxiliary }
     }
 
     public private(set) var statusMessage: String = "尚未開始提詞，請先確認麥克風與語言模型狀態。"
@@ -147,55 +88,59 @@ public final class TeleprompterCoordinator {
     public private(set) var hotKeyRegistered: Bool = false
     public private(set) var audioLevel: Float = 0
     public private(set) var engineState: SpeechEngineState = .idle
-    public private(set) var isDownloadingModel: Bool = false
-    public private(set) var downloadProgress: Double = 0
     public private(set) var isStartingVoice: Bool = false
+
+    public var isDownloadingModel: Bool {
+        if case .downloading = preflight.assetReadiness { return true }
+        return false
+    }
+
+    public var downloadProgress: Double {
+        switch preflight.assetReadiness {
+        case .downloading(_, let progress): return min(max(progress, 0), 1)
+        case .ready: return 1.0
+        default: return 0.0
+        }
+    }
 
     public var scriptMetrics: ScriptMetrics {
         ScriptMetrics.compute(from: sentences, language: selectedLanguage)
     }
 
     public var selectedScreenHasNotch: Bool {
-        if let selectedScreenID,
-           let matched = availableScreens.first(where: { $0.id == selectedScreenID }) {
+        if let selectedScreenID, let matched = availableScreens.first(where: { $0.id == selectedScreenID }) {
             return matched.hasNotch
         }
-        if selectedScreenID == nil {
-            if availableScreens.contains(where: { $0.isBuiltIn && $0.hasNotch }) {
-                return true
-            }
-            if !availableScreens.isEmpty {
-                return false
-            }
+        if selectedScreenID == nil && !availableScreens.isEmpty {
+            return availableScreens.contains(where: { $0.isBuiltIn && $0.hasNotch })
         }
         return panelController.isScreenNotched(displayID: selectedScreenID)
     }
 
     public let panelController: PrompterPanelController
     public let hotKeyManager: GlobalHotKeyManager
-    private let preflightService: SpeechPreflightService
-    private let speechEngine: AppleSpeechEngine
+    private let preflightService: any SpeechPreflightChecking
+    private let speechEngine: any SpeechEngineControlling
     private let matcher: TeleprompterMatcher
 
     private var activeSpeechEpoch: Int = 0
     private var lastMeasuredOverlayHeight: CGFloat = OverlaySizeLimits.defaultHeight
+    private var isDownloadTaskRunning = false
 
     public init(
         panelController: PrompterPanelController? = nil,
         hotKeyManager: GlobalHotKeyManager? = nil,
-        preflightService: SpeechPreflightService? = nil,
-        speechEngine: AppleSpeechEngine? = nil
+        preflightService: (any SpeechPreflightChecking)? = nil,
+        speechEngine: (any SpeechEngineControlling)? = nil
     ) {
         let defaultPreset = SampleScriptPreset.traditionalChinese
-        let initialText = defaultPreset.text
-        let initialSentences = ScriptSegmenter.segment(initialText)
-
-        self.scriptText = initialText
+        let initialSentences = ScriptSegmenter.segment(defaultPreset.text)
+        self.scriptText = defaultPreset.text
         self.selectedLanguage = defaultPreset.language
         self.sentences = initialSentences
 
-        let resolvedPanelController = panelController ?? PrompterPanelController()
-        self.panelController = resolvedPanelController
+        let controller = panelController ?? PrompterPanelController()
+        self.panelController = controller
         self.hotKeyManager = hotKeyManager ?? GlobalHotKeyManager()
         self.preflightService = preflightService ?? SpeechPreflightService()
         self.speechEngine = speechEngine ?? AppleSpeechEngine()
@@ -203,24 +148,12 @@ public final class TeleprompterCoordinator {
         self.matcher.setLocked(true)
         self.activeSpeechEpoch = self.matcher.sessionEpoch
 
-        self.availableScreens = resolvedPanelController.availableScreens()
-        self.dockMode = resolvedPanelController.dockMode
-        self.notchMetrics = resolvedPanelController.currentNotchMetrics
-        self.overlayBleedInsets = resolvedPanelController.currentBleedInsets
+        self.availableScreens = controller.availableScreens()
+        self.dockMode = controller.dockMode
+        self.notchMetrics = controller.currentNotchMetrics
+        self.overlayBleedInsets = controller.currentBleedInsets
 
-        resolvedPanelController.onAvailableScreensChanged = { [weak self] in
-            self?.availableScreens = self?.panelController.availableScreens() ?? []
-        }
-        resolvedPanelController.onDockStateChanged = { [weak self] mode, metrics, bleed in
-            guard let self else { return }
-            self.dockMode = mode
-            self.notchMetrics = metrics
-            self.overlayBleedInsets = bleed
-        }
-        resolvedPanelController.onHoverChanged = { [weak self] hovered in
-            self?.isOverlayHovered = hovered
-        }
-
+        bindPanelCallbacks(controller)
         setupSpeechCallbacks()
         applyHotKeyPreset(self.hotKeyPreset)
     }
@@ -230,23 +163,13 @@ public final class TeleprompterCoordinator {
     public func refreshPreflight() async {
         preflight.microphone = preflightService.currentMicrophoneStatus()
         preflight.assetReadiness = .checking
-        let readiness = await preflightService.checkLanguageReadiness(for: selectedLanguage)
-        preflight.assetReadiness = readiness
+        preflight.assetReadiness = await preflightService.checkLanguageReadiness(for: selectedLanguage)
     }
 
     public func requestMicrophonePermission() async {
         let state = await preflightService.requestMicrophoneAccess()
         preflight.microphone = state
-        switch state {
-        case .authorized:
-            statusMessage = "麥克風已授權，您可以開始語音跟讀提詞。"
-        case .denied:
-            statusMessage = "麥克風權限已拒絕，請前往系統設定開啟「麥克風」權限，或先使用手動提詞。"
-        case .restricted:
-            statusMessage = "麥克風受系統管理限制無法使用，您仍可使用手動提詞。"
-        case .notDetermined:
-            statusMessage = "尚未取得麥克風權限。"
-        }
+        statusMessage = microphoneStatusMessage(for: state, duringVoiceStart: false)
     }
 
     public func openMicrophonePrivacySettings() {
@@ -254,36 +177,23 @@ public final class TeleprompterCoordinator {
     }
 
     public func downloadSelectedLanguageModel() async {
-        guard !isDownloadingModel else { return }
-        isDownloadingModel = true
-        downloadProgress = 0
-        preflight.assetReadiness = .downloading(
-            resolvedLocaleID: selectedLanguage.rawValue,
-            progress: 0
-        )
+        guard !isDownloadTaskRunning, !isDownloadingModel else { return }
+        isDownloadTaskRunning = true
+        defer { isDownloadTaskRunning = false }
+
+        preflight.assetReadiness = .downloading(resolvedLocaleID: selectedLanguage.rawValue, progress: 0)
         statusMessage = "正在下載 \(selectedLanguage.displayName) 離線語音模型…"
 
         let finalReadiness = await preflightService.downloadModel(for: selectedLanguage) { [weak self] progress in
             guard let self else { return }
-            self.downloadProgress = progress
-            self.preflight.assetReadiness = .downloading(
-                resolvedLocaleID: self.selectedLanguage.rawValue,
-                progress: progress
-            )
+            self.preflight.assetReadiness = .downloading(resolvedLocaleID: self.selectedLanguage.rawValue, progress: progress)
         }
 
-        isDownloadingModel = false
         preflight.assetReadiness = finalReadiness
-        switch finalReadiness {
-        case .ready:
-            downloadProgress = 1.0
+        if case .ready = finalReadiness {
             statusMessage = "\(selectedLanguage.displayName) 離線語音模型已就緒。"
-        case .needsDownload:
-            statusMessage = "語言模型尚未完成安裝，請稍後再試或先使用手動提詞。"
-        case .unsupportedDevice(let reason), .unsupportedLanguage(let reason), .failed(let reason):
-            statusMessage = reason
-        default:
-            break
+        } else if let blocked = readinessBlockedMessage(for: finalReadiness, duringVoiceStart: false) {
+            statusMessage = blocked
         }
     }
 
@@ -297,16 +207,11 @@ public final class TeleprompterCoordinator {
 
     public func importPlainText(from url: URL) {
         let didAccess = url.startAccessingSecurityScopedResource()
-        defer {
-            if didAccess {
-                url.stopAccessingSecurityScopedResource()
-            }
-        }
+        defer { if didAccess { url.stopAccessingSecurityScopedResource() } }
 
         do {
             let loadedText = try String(contentsOf: url, encoding: .utf8)
-            let trimmed = loadedText.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty else {
+            guard !loadedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 statusMessage = "匯入的檔案內容為空，已保留原有講稿。"
                 return
             }
@@ -325,13 +230,8 @@ public final class TeleprompterCoordinator {
         hotKeyStatusMessage = result.statusMessage
     }
 
-    public func increaseFontSize() {
-        appearance.increaseFontSize()
-    }
-
-    public func decreaseFontSize() {
-        appearance.decreaseFontSize()
-    }
+    public func increaseFontSize() { appearance.increaseFontSize() }
+    public func decreaseFontSize() { appearance.decreaseFontSize() }
 
     public func resetOverlayPosition() {
         panelController.resetToDefaultPosition()
@@ -358,22 +258,15 @@ public final class TeleprompterCoordinator {
             return
         }
 
-        Task { [speechEngine] in
-            await speechEngine.stop()
-        }
-
+        Task { [speechEngine] in await speechEngine.stop() }
         if isCompleted {
             matcher.resetToStart()
-            currentIndex = matcher.currentIndex
-            isCompleted = matcher.isCompleted
+            syncCursorFromMatcher(pulse: false)
         }
 
         matcher.setLocked(true)
         activeSpeechEpoch = matcher.sessionEpoch
-        isSessionActive = true
-        isManualOnlyMode = true
-        isVoiceFollowing = false
-        isPaused = false
+        sessionState = .manual
         isOverlayVisible = true
         audioLevel = 0
 
@@ -382,158 +275,64 @@ public final class TeleprompterCoordinator {
     }
 
     public func toggleOverlayFromHotKey() {
-        if isOverlayVisible {
-            hideOverlayInternal(triggeredByHotKey: true)
-        } else {
-            showOverlayFromHotKey()
-        }
+        if isOverlayVisible { hideOverlayInternal(triggeredByHotKey: true) } else { showOverlayFromHotKey() }
     }
 
-    public func hideOverlayFromHotKey() {
-        hideOverlayInternal(triggeredByHotKey: true)
-    }
-
-    public func hideOverlay() {
-        hideOverlayInternal(triggeredByHotKey: false)
-    }
-
-    public func showOverlayFromHotKey() {
-        restoreOverlayPaused(triggeredByHotKey: true)
-    }
-
-    public func showOverlayFromMenuBar() {
-        restoreOverlayPaused(triggeredByHotKey: false)
-    }
-
-    private func restoreOverlayPaused(triggeredByHotKey: Bool) {
-        guard !sentences.isEmpty else {
-            statusMessage = "講稿內容為空，請先開啟主視窗輸入講稿。"
-            return
-        }
-
-        if !isSessionActive {
-            isSessionActive = true
-            isManualOnlyMode = false
-        }
-
-        // Restoring via hotkey or menu bar ALWAYS starts in paused + locked state so cursor never jumps unexpectedly.
-        matcher.setLocked(true)
-        activeSpeechEpoch = matcher.sessionEpoch
-        isPaused = true
-        isVoiceFollowing = false
-        isOverlayVisible = true
-        audioLevel = 0
-
-        showOverlay()
-        if triggeredByHotKey {
-            statusMessage = "已透過快捷鍵恢復顯示提詞視窗（目前為暫停狀態，位於第 \(displaySentenceNumber) / \(sentences.count) 句）。"
-        } else {
-            statusMessage = "已恢復顯示提詞視窗（目前為暫停狀態，位於第 \(displaySentenceNumber) / \(sentences.count) 句）。"
-        }
-    }
+    public func hideOverlay() { hideOverlayInternal(triggeredByHotKey: false) }
+    public func showOverlayFromHotKey() { restoreOverlayPaused(triggeredByHotKey: true) }
+    public func showOverlayFromMenuBar() { restoreOverlayPaused(triggeredByHotKey: false) }
 
     public func toggleOverlayVisibilityFromMainWindow() {
-        if isOverlayVisible {
-            hideOverlay()
-        } else {
-            showOverlayFromMenuBar()
-        }
+        if isOverlayVisible { hideOverlay() } else { showOverlayFromMenuBar() }
     }
 
     public func pauseVoiceFollow() {
-        matcher.setLocked(true)
-        activeSpeechEpoch = matcher.sessionEpoch
-        isPaused = true
-        isVoiceFollowing = false
-        audioLevel = 0
-
-        Task { [speechEngine] in
-            await speechEngine.stop()
-        }
-
+        transitionToPaused(stopEngine: true)
         refreshOverlayLayoutIfVisible()
         statusMessage = "已暫停語音跟讀（第 \(displaySentenceNumber) / \(sentences.count) 句）。"
     }
 
     public func resumeVoiceFollow() {
-        Task { [weak self] in
-            await self?.startVoicePrompterInternal(resetIfCompleted: false)
-        }
+        Task { [weak self] in await self?.startVoicePrompterInternal(resetIfCompleted: false) }
     }
 
     public func stepNext() {
         guard !sentences.isEmpty else { return }
-        currentIndex = matcher.stepNext()
-        isCompleted = matcher.isCompleted
-        activeSpeechEpoch = matcher.sessionEpoch
-        sentencePulseCounter += 1
-        refreshOverlayLayoutIfVisible()
+        _ = matcher.stepNext()
+        syncCursorFromMatcher(pulse: true)
         updateStepStatusMessage()
     }
 
     public func stepPrevious() {
         guard !sentences.isEmpty else { return }
-        currentIndex = matcher.stepPrevious()
-        isCompleted = matcher.isCompleted
-        activeSpeechEpoch = matcher.sessionEpoch
-        sentencePulseCounter += 1
-        refreshOverlayLayoutIfVisible()
+        _ = matcher.stepPrevious()
+        syncCursorFromMatcher(pulse: true)
         updateStepStatusMessage()
-    }
-
-    private func updateStepStatusMessage() {
-        if isCompleted {
-            statusMessage = "講稿已全部朗讀完成。"
-        } else if isManualOnlyMode && !isPaused {
-            statusMessage = "手動提詞中（第 \(displaySentenceNumber) / \(sentences.count) 句）。"
-        } else if isVoiceFollowing && !isPaused {
-            statusMessage = "語音跟讀中（\(selectedLanguage.displayName)｜第 \(displaySentenceNumber) / \(sentences.count) 句）"
-        } else if isPaused {
-            statusMessage = "已暫停於第 \(displaySentenceNumber) / \(sentences.count) 句。"
-        } else {
-            statusMessage = "已切換至第 \(displaySentenceNumber) / \(sentences.count) 句。"
-        }
     }
 
     public func jumpToSentence(at index: Int) {
         guard !sentences.isEmpty else { return }
-        currentIndex = matcher.jumpTo(index)
-        isCompleted = matcher.isCompleted
-        activeSpeechEpoch = matcher.sessionEpoch
-        sentencePulseCounter += 1
-        refreshOverlayLayoutIfVisible()
+        _ = matcher.jumpTo(index)
+        syncCursorFromMatcher(pulse: true)
         statusMessage = "已跳至第 \(displaySentenceNumber) / \(sentences.count) 句。"
     }
 
     public func resetToStart() {
         matcher.resetToStart()
-        currentIndex = matcher.currentIndex
-        isCompleted = matcher.isCompleted
-        activeSpeechEpoch = matcher.sessionEpoch
-        sentencePulseCounter += 1
-        refreshOverlayLayoutIfVisible()
+        syncCursorFromMatcher(pulse: true)
         statusMessage = "已回到第 1 句。"
     }
 
     public func stopSession() {
         matcher.setLocked(true)
-        isSessionActive = false
+        sessionState = .idle
         isOverlayVisible = false
         isOverlayHovered = false
-        isVoiceFollowing = false
-        isPaused = false
-        isManualOnlyMode = false
         audioLevel = 0
         panelController.hide()
-
-        Task { [speechEngine] in
-            await speechEngine.stop()
-        }
-
+        Task { [speechEngine] in await speechEngine.stop() }
         matcher.resetToStart()
-        currentIndex = matcher.currentIndex
-        isCompleted = matcher.isCompleted
-        activeSpeechEpoch = matcher.sessionEpoch
+        syncCursorFromMatcher(pulse: false)
         statusMessage = "已停止提詞。"
     }
 
@@ -542,44 +341,118 @@ public final class TeleprompterCoordinator {
         isOverlayHovered = false
         panelController.hide()
         hotKeyManager.unregister()
-        Task { [speechEngine] in
-            await speechEngine.stop()
-        }
+        Task { [speechEngine] in await speechEngine.stop() }
     }
 
     // MARK: - Computed Status Text
 
-    public var displaySentenceNumber: Int {
-        guard !sentences.isEmpty else { return 0 }
-        return min(currentIndex + 1, sentences.count)
-    }
+    public var displaySentenceNumber: Int { readingContext.displayNumber }
 
     public var menuBarStatusSummary: String {
-        guard !sentences.isEmpty else {
-            return "待機中（尚未載入講稿）"
+        guard !sentences.isEmpty else { return "待機中（尚未載入講稿）" }
+        if sessionState == .idle { return "待機中（共 \(sentences.count) 句）" }
+        if !isOverlayVisible { return "已隱藏（暫停於第 \(displaySentenceNumber) / \(sentences.count) 句）" }
+        if isCompleted { return "已完成朗讀（共 \(sentences.count) / \(sentences.count) 句）" }
+        switch sessionState {
+        case .manual: return "手動提詞中（第 \(displaySentenceNumber) / \(sentences.count) 句）"
+        case .paused: return "已暫停（第 \(displaySentenceNumber) / \(sentences.count) 句）"
+        case .voiceFollowing: return "語音跟讀中（第 \(displaySentenceNumber) / \(sentences.count) 句）"
+        case .idle: return "待機中（共 \(sentences.count) 句）"
         }
-        if !isSessionActive {
-            return "待機中（共 \(sentences.count) 句）"
-        }
-        if !isOverlayVisible {
-            return "已隱藏（暫停於第 \(displaySentenceNumber) / \(sentences.count) 句）"
-        }
-        if isCompleted {
-            return "已完成朗讀（共 \(sentences.count) / \(sentences.count) 句）"
-        }
-        if isManualOnlyMode {
-            return "手動提詞中（第 \(displaySentenceNumber) / \(sentences.count) 句）"
-        }
-        if isPaused {
-            return "已暫停（第 \(displaySentenceNumber) / \(sentences.count) 句）"
-        }
-        if isVoiceFollowing {
-            return "語音跟讀中（第 \(displaySentenceNumber) / \(sentences.count) 句）"
-        }
-        return "提詞準備中（第 \(displaySentenceNumber) / \(sentences.count) 句）"
     }
 
     // MARK: - Private Logic
+
+    private func bindPanelCallbacks(_ controller: PrompterPanelController) {
+        controller.onAvailableScreensChanged = { [weak self] in
+            self?.availableScreens = self?.panelController.availableScreens() ?? []
+        }
+        controller.onDockStateChanged = { [weak self] mode, metrics, bleed in
+            guard let self else { return }
+            self.dockMode = mode
+            self.notchMetrics = metrics
+            self.overlayBleedInsets = bleed
+        }
+        controller.onHoverChanged = { [weak self] hovered in
+            self?.isOverlayHovered = hovered
+        }
+    }
+
+    private func syncCursorFromMatcher(pulse: Bool) {
+        currentIndex = matcher.currentIndex
+        isCompleted = matcher.isCompleted
+        activeSpeechEpoch = matcher.sessionEpoch
+        if pulse {
+            sentencePulseCounter += 1
+            refreshOverlayLayoutIfVisible()
+        }
+    }
+
+    private func transitionToPaused(stopEngine: Bool) {
+        matcher.setLocked(true)
+        activeSpeechEpoch = matcher.sessionEpoch
+        sessionState = .paused
+        audioLevel = 0
+        if stopEngine { Task { [speechEngine] in await speechEngine.stop() } }
+    }
+
+    private func updateStepStatusMessage() {
+        if isCompleted {
+            statusMessage = "講稿已全部朗讀完成。"
+            return
+        }
+        switch sessionState {
+        case .manual: statusMessage = "手動提詞中（第 \(displaySentenceNumber) / \(sentences.count) 句）。"
+        case .voiceFollowing: statusMessage = "語音跟讀中（\(selectedLanguage.displayName)｜第 \(displaySentenceNumber) / \(sentences.count) 句）"
+        case .paused: statusMessage = "已暫停於第 \(displaySentenceNumber) / \(sentences.count) 句。"
+        case .idle: statusMessage = "已切換至第 \(displaySentenceNumber) / \(sentences.count) 句。"
+        }
+    }
+
+    private func microphoneStatusMessage(for state: MicrophonePermissionState, duringVoiceStart: Bool) -> String {
+        switch state {
+        case .authorized:
+            return "麥克風已授權，您可以開始語音跟讀提詞。"
+        case .denied:
+            return duringVoiceStart
+                ? "尚未授權麥克風權限，請於系統設定開啟權限，或改用「手動提詞」。"
+                : "麥克風權限已拒絕，請前往系統設定開啟「麥克風」權限，或先使用手動提詞。"
+        case .restricted:
+            return duringVoiceStart
+                ? "系統限制存取麥克風，無法啟用語音跟讀，請改用「手動提詞」。"
+                : "麥克風受系統管理限制無法使用，您仍可使用手動提詞。"
+        case .notDetermined:
+            return duringVoiceStart ? "尚未取得麥克風權限，無法啟用語音跟讀。" : "尚未取得麥克風權限。"
+        }
+    }
+
+    private func readinessBlockedMessage(for readiness: SpeechAssetReadiness, duringVoiceStart: Bool) -> String? {
+        switch readiness {
+        case .ready: return nil
+        case .needsDownload:
+            return duringVoiceStart
+                ? "\(selectedLanguage.displayName) 離線語音模型尚未下載，請先點擊「下載語言模型」，或先使用「手動提詞」。"
+                : "語言模型尚未完成安裝，請稍後再試或先使用手動提詞。"
+        case .downloading: return duringVoiceStart ? "語言模型仍在下載中，請稍候完成，或先使用「手動提詞」。" : nil
+        case .checking: return duringVoiceStart ? "仍在檢查語音模型狀態，請稍候。" : nil
+        case .unsupportedDevice(let reason), .unsupportedLanguage(let reason), .failed(let reason): return reason
+        }
+    }
+
+    private func restoreOverlayPaused(triggeredByHotKey: Bool) {
+        guard !sentences.isEmpty else {
+            statusMessage = "講稿內容為空，請先開啟主視窗輸入講稿。"
+            return
+        }
+
+        // Restoring via hotkey or menu bar ALWAYS starts in paused + locked state so cursor never jumps unexpectedly.
+        transitionToPaused(stopEngine: false)
+        isOverlayVisible = true
+        showOverlay()
+        statusMessage = triggeredByHotKey
+            ? "已透過快捷鍵恢復顯示提詞視窗（目前為暫停狀態，位於第 \(displaySentenceNumber) / \(sentences.count) 句）。"
+            : "已恢復顯示提詞視窗（目前為暫停狀態，位於第 \(displaySentenceNumber) / \(sentences.count) 句）。"
+    }
 
     private func startVoicePrompterInternal(resetIfCompleted: Bool) async {
         guard !isStartingVoice else { return }
@@ -596,50 +469,24 @@ public final class TeleprompterCoordinator {
         } else {
             preflight.microphone = preflightService.currentMicrophoneStatus()
         }
-
         guard preflight.microphone == .authorized else {
-            switch preflight.microphone {
-            case .denied:
-                statusMessage = "尚未授權麥克風權限，請於系統設定開啟權限，或改用「手動提詞」。"
-            case .restricted:
-                statusMessage = "系統限制存取麥克風，無法啟用語音跟讀，請改用「手動提詞」。"
-            case .notDetermined:
-                statusMessage = "尚未取得麥克風權限，無法啟用語音跟讀。"
-            case .authorized:
-                break
-            }
+            statusMessage = microphoneStatusMessage(for: preflight.microphone, duringVoiceStart: true)
             return
         }
 
         let readiness = await preflightService.checkLanguageReadiness(for: selectedLanguage)
         preflight.assetReadiness = readiness
-
-        guard case .ready = readiness else {
-            switch readiness {
-            case .needsDownload:
-                statusMessage = "\(selectedLanguage.displayName) 離線語音模型尚未下載，請先點擊「下載語言模型」，或先使用「手動提詞」。"
-            case .downloading:
-                statusMessage = "語言模型仍在下載中，請稍候完成，或先使用「手動提詞」。"
-            case .unsupportedDevice(let reason), .unsupportedLanguage(let reason), .failed(let reason):
-                statusMessage = reason
-            case .checking:
-                statusMessage = "仍在檢查語音模型狀態，請稍候。"
-            case .ready:
-                break
-            }
+        if let blocked = readinessBlockedMessage(for: readiness, duringVoiceStart: true) {
+            statusMessage = blocked
             return
         }
 
         if resetIfCompleted && isCompleted {
             matcher.resetToStart()
-            currentIndex = matcher.currentIndex
-            isCompleted = matcher.isCompleted
+            syncCursorFromMatcher(pulse: false)
         }
 
-        isSessionActive = true
-        isManualOnlyMode = false
-        isPaused = false
-        isVoiceFollowing = true
+        sessionState = .voiceFollowing
         isOverlayVisible = true
         matcher.setLocked(false)
         let startEpoch = matcher.sessionEpoch
@@ -648,42 +495,26 @@ public final class TeleprompterCoordinator {
         showOverlay()
         statusMessage = "正在啟動裝置端語音跟讀…"
 
-        let hints = ContextualHintExtractor.extract(from: sentences)
         do {
-            try await speechEngine.start(language: selectedLanguage, contextualHints: hints)
-
+            try await speechEngine.start(language: selectedLanguage, contextualHints: ContextualHintExtractor.extract(from: sentences))
             // Guard against hide/pause/stop occurring while SpeechAnalyzer was starting.
-            if !isSessionActive || !isOverlayVisible || isPaused || !isVoiceFollowing || matcher.sessionEpoch != startEpoch {
+            if !isSessionActive || !isOverlayVisible || sessionState != .voiceFollowing || matcher.sessionEpoch != startEpoch {
                 await speechEngine.stop()
                 return
             }
-
             statusMessage = "語音跟讀中（\(selectedLanguage.displayName)｜第 \(displaySentenceNumber) / \(sentences.count) 句）"
         } catch {
-            matcher.setLocked(true)
-            activeSpeechEpoch = matcher.sessionEpoch
-            isVoiceFollowing = false
-            isPaused = true
-            audioLevel = 0
+            transitionToPaused(stopEngine: false)
             statusMessage = "無法啟動語音辨識：\(error.localizedDescription)（已維持暫停狀態，仍可手動操作）"
         }
     }
 
     private func hideOverlayInternal(triggeredByHotKey: Bool) {
         // Lock matcher synchronously first so in-flight callbacks from before hide cannot advance cursor.
-        matcher.setLocked(true)
-        activeSpeechEpoch = matcher.sessionEpoch
         isOverlayVisible = false
         isOverlayHovered = false
-        isPaused = true
-        isVoiceFollowing = false
-        audioLevel = 0
-
+        transitionToPaused(stopEngine: true)
         panelController.hide()
-
-        Task { [speechEngine] in
-            await speechEngine.stop()
-        }
 
         if sentences.isEmpty {
             statusMessage = "已隱藏提詞視窗。"
@@ -695,95 +526,53 @@ public final class TeleprompterCoordinator {
     }
 
     private func showOverlay() {
-        let placement = panelController.syncPlacementMetadata(
-            forWidth: appearance.panelWidth,
-            preferredHeight: appearance.panelHeight
-        )
+        let placement = panelController.syncPlacementMetadata(forWidth: appearance.panelWidth, preferredHeight: appearance.panelHeight)
         dockMode = placement.dockMode
         notchMetrics = placement.notchMetrics
         overlayBleedInsets = placement.bleedInsets
 
-        let overlay = PrompterOverlayView(coordinator: self)
-        panelController.show(
-            rootView: overlay,
-            preferredWidth: appearance.panelWidth,
-            preferredHeight: appearance.panelHeight
-        )
+        panelController.show(rootView: PrompterOverlayView(coordinator: self), preferredWidth: appearance.panelWidth, preferredHeight: appearance.panelHeight)
     }
 
     private func refreshOverlayLayoutIfVisible() {
         guard isOverlayVisible else { return }
-        let overlay = PrompterOverlayView(coordinator: self)
-        panelController.updateContent(
-            rootView: overlay,
-            preferredWidth: appearance.panelWidth,
-            preferredHeight: appearance.panelHeight
-        )
+        panelController.updateContent(rootView: PrompterOverlayView(coordinator: self), preferredWidth: appearance.panelWidth, preferredHeight: appearance.panelHeight)
     }
 
     private func handleScriptTextChanged() {
         let updated = ScriptSegmenter.segment(scriptText)
         sentences = updated
         matcher.loadScript(scriptText)
-        currentIndex = matcher.currentIndex
-        isCompleted = matcher.isCompleted
-        activeSpeechEpoch = matcher.sessionEpoch
-
-        if updated.isEmpty && isSessionActive {
-            stopSession()
-        } else {
-            refreshOverlayLayoutIfVisible()
-        }
+        syncCursorFromMatcher(pulse: false)
+        if updated.isEmpty && isSessionActive { stopSession() } else { refreshOverlayLayoutIfVisible() }
     }
 
     private func setupSpeechCallbacks() {
-        speechEngine.onUpdate = { [weak self] update in
-            self?.handleRecognitionUpdate(update)
-        }
+        speechEngine.onUpdate = { [weak self] update in self?.handleRecognitionUpdate(update) }
         speechEngine.onStateChange = { [weak self] state in
             guard let self else { return }
             self.engineState = state
             if case .failed(let reason) = state, self.isVoiceFollowing {
-                self.matcher.setLocked(true)
-                self.activeSpeechEpoch = self.matcher.sessionEpoch
-                self.isVoiceFollowing = false
-                self.isPaused = true
-                self.audioLevel = 0
+                self.transitionToPaused(stopEngine: false)
                 self.statusMessage = "語音辨識中斷：\(reason)（已切換為暫停狀態，仍可手動操作）"
             }
         }
         speechEngine.onAudioLevel = { [weak self] level in
             guard let self else { return }
-            if self.isVoiceFollowing && !self.isPaused && self.isOverlayVisible {
-                self.audioLevel = min(max(level, 0), 1)
-            } else {
-                self.audioLevel = 0
-            }
+            self.audioLevel = (self.isVoiceFollowing && self.isOverlayVisible) ? min(max(level, 0), 1) : 0
         }
     }
 
     private func handleRecognitionUpdate(_ update: RecognitionUpdate) {
-        guard isSessionActive,
-              isOverlayVisible,
-              isVoiceFollowing,
-              !isPaused,
-              !isManualOnlyMode else {
-            return
-        }
-
+        guard sessionState == .voiceFollowing, isOverlayVisible else { return }
         let decision = matcher.process(update, epoch: activeSpeechEpoch)
         let indexChanged = decision.currentIndex != currentIndex || decision.isCompleted != isCompleted
         currentIndex = decision.currentIndex
         isCompleted = decision.isCompleted
-
         if indexChanged {
             sentencePulseCounter += 1
             refreshOverlayLayoutIfVisible()
-            if isCompleted {
-                statusMessage = "講稿已全部朗讀完成。"
-            } else {
-                statusMessage = "語音跟讀中（\(selectedLanguage.displayName)｜第 \(displaySentenceNumber) / \(sentences.count) 句）"
-            }
+            statusMessage = isCompleted ? "講稿已全部朗讀完成。" : "語音跟讀中（\(selectedLanguage.displayName)｜第 \(displaySentenceNumber) / \(sentences.count) 句）"
         }
     }
 }

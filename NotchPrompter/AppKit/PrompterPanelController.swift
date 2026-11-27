@@ -63,24 +63,12 @@ public final class PrompterPanelController {
     public var onHoverChanged: ((Bool) -> Void)?
 
     public init() {
-        let screenObserver = NotificationCenter.default.addObserver(
+        addMainActorObserver(
             forName: NSApplication.didChangeScreenParametersNotification,
-            object: nil,
-            queue: nil
-        ) { [weak self] _ in
-            if Thread.isMainThread {
-                MainActor.assumeIsolated {
-                    self?.handleScreenParametersChanged()
-                }
-            } else {
-                DispatchQueue.main.async {
-                    MainActor.assumeIsolated {
-                        self?.handleScreenParametersChanged()
-                    }
-                }
-            }
+            object: nil
+        ) { controller in
+            controller.handleScreenParametersChanged()
         }
-        observerBox.tokens.append(screenObserver)
         syncPlacementMetadata(forWidth: visualSize.width)
     }
 
@@ -134,10 +122,7 @@ public final class PrompterPanelController {
             )
         }
 
-        let finalPlacement = computeTargetPlacement(for: visualSize)
-        applyPlacementState(finalPlacement)
-        updateHostingInteractionRect(for: finalPlacement)
-        applyProgrammaticFrame(finalPlacement.windowFrame, to: panel)
+        applyPlacement(computeTargetPlacement(for: visualSize), to: panel)
 
         // Never call makeKeyAndOrderFront or NSApp.activate so foreground apps keep focus.
         panel.orderFrontRegardless()
@@ -163,16 +148,8 @@ public final class PrompterPanelController {
         let targetHeight = max(64, preferredHeight ?? visualSize.height)
         guard let hostingView else { return }
         hostingView.rootView = AnyView(rootView)
-        if let fittedVisual = measureFittedVisualSize(forWidth: targetWidth) {
-            updateSize(
-                CGSize(
-                    width: targetWidth,
-                    height: max(targetHeight, fittedVisual.height)
-                )
-            )
-        } else {
-            updateSize(CGSize(width: targetWidth, height: targetHeight))
-        }
+        let fittedHeight = measureFittedVisualSize(forWidth: targetWidth)?.height ?? targetHeight
+        updateSize(CGSize(width: targetWidth, height: max(targetHeight, fittedHeight)))
     }
 
     public func hide() {
@@ -197,10 +174,7 @@ public final class PrompterPanelController {
         visualSize = normalizedVisual
         guard let panel else { return }
 
-        let placement = computeTargetPlacement(for: normalizedVisual)
-        applyPlacementState(placement)
-        updateHostingInteractionRect(for: placement)
-        applyProgrammaticFrame(placement.windowFrame, to: panel)
+        applyPlacement(computeTargetPlacement(for: normalizedVisual), to: panel)
     }
 
     public func resetToDefaultPosition() {
@@ -209,18 +183,12 @@ public final class PrompterPanelController {
         hasCustomPosition = false
         customVisualFrame = nil
 
-        let geometry = resolvedTargetScreenGeometry()
         let placement = NotchPlacementCalculator.fusedDockedPlacement(
-            for: geometry,
+            for: resolvedTargetScreenGeometry(),
             visualSize: visualSize,
             glowBleed: Self.glowBleed
         )
-        applyPlacementState(placement)
-        updateHostingInteractionRect(for: placement)
-
-        if let panel {
-            applyProgrammaticFrame(placement.windowFrame, to: panel)
-        }
+        applyPlacement(placement, to: panel)
     }
 
     public func setSelectedScreen(displayID: CGDirectDisplayID?) {
@@ -245,28 +213,43 @@ public final class PrompterPanelController {
         }
         newPanel.contentView = newHostingView
 
-        let moveObserver = NotificationCenter.default.addObserver(
+        addMainActorObserver(
             forName: NSWindow.didMoveNotification,
-            object: newPanel,
-            queue: nil
-        ) { [weak self] _ in
-            if Thread.isMainThread {
-                MainActor.assumeIsolated {
-                    self?.handlePanelDidMove()
-                }
-            } else {
-                DispatchQueue.main.async {
-                    MainActor.assumeIsolated {
-                        self?.handlePanelDidMove()
-                    }
-                }
-            }
+            object: newPanel
+        ) { controller in
+            controller.handlePanelDidMove()
         }
-        observerBox.tokens.append(moveObserver)
 
         self.panel = newPanel
         self.hostingView = newHostingView
         return newPanel
+    }
+
+    private func addMainActorObserver(
+        forName name: Notification.Name,
+        object: Any?,
+        handler: @escaping @MainActor (PrompterPanelController) -> Void
+    ) {
+        let token = NotificationCenter.default.addObserver(
+            forName: name,
+            object: object,
+            queue: nil
+        ) { [weak self] _ in
+            if Thread.isMainThread {
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    handler(self)
+                }
+            } else {
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated {
+                        guard let self else { return }
+                        handler(self)
+                    }
+                }
+            }
+        }
+        observerBox.tokens.append(token)
     }
 
     private func measureFittedVisualSize(forWidth width: CGFloat) -> CGSize? {
@@ -400,25 +383,7 @@ public final class PrompterPanelController {
         } else {
             hasCustomPosition = true
             customVisualFrame = draggedVisual
-            let updatedTopBleed = min(Self.glowBleed, max(0, screenGeometry.frame.maxY - draggedVisual.maxY))
-            let updatedBleed = GlowBleedInsets(
-                top: updatedTopBleed,
-                left: Self.glowBleed,
-                bottom: Self.glowBleed,
-                right: Self.glowBleed
-            )
-            if updatedBleed != currentBleedInsets {
-                currentBleedInsets = updatedBleed
-                let adjustedWindow = updatedBleed.expand(draggedVisual)
-                hostingView?.interactiveVisualRect = CGRect(
-                    x: updatedBleed.left,
-                    y: updatedBleed.bottom,
-                    width: draggedVisual.width,
-                    height: draggedVisual.height
-                )
-                onDockStateChanged?(dockMode, currentNotchMetrics, currentBleedInsets)
-                applyProgrammaticFrame(adjustedWindow, to: panel)
-            }
+            updateFloatingBleedInsets(for: draggedVisual, on: screenGeometry, panel: panel, forceStateUpdate: false)
         }
 
         scheduleSnapToNotchCheck()
@@ -429,17 +394,21 @@ public final class PrompterPanelController {
         customVisualFrame = visualFrame
         dockMode = .detachedFloating
         currentNotchMetrics = NotchPlacementCalculator.notchMetrics(in: screenGeometry)
+        updateFloatingBleedInsets(for: visualFrame, on: screenGeometry, panel: panel, forceStateUpdate: true)
+    }
 
+    private func updateFloatingBleedInsets(
+        for visualFrame: CGRect,
+        on screenGeometry: ScreenGeometry,
+        panel: PrompterPanel,
+        forceStateUpdate: Bool
+    ) {
         let topBleed = min(Self.glowBleed, max(0, screenGeometry.frame.maxY - visualFrame.maxY))
-        let newBleed = GlowBleedInsets(
-            top: topBleed,
-            left: Self.glowBleed,
-            bottom: Self.glowBleed,
-            right: Self.glowBleed
-        )
+        let newBleed = GlowBleedInsets(top: topBleed, left: Self.glowBleed, bottom: Self.glowBleed, right: Self.glowBleed)
         let bleedChanged = newBleed != currentBleedInsets
-        currentBleedInsets = newBleed
+        guard bleedChanged || forceStateUpdate else { return }
 
+        currentBleedInsets = newBleed
         hostingView?.interactiveVisualRect = CGRect(
             x: newBleed.left,
             y: newBleed.bottom,
@@ -447,10 +416,8 @@ public final class PrompterPanelController {
             height: visualFrame.height
         )
         onDockStateChanged?(dockMode, currentNotchMetrics, currentBleedInsets)
-
         if bleedChanged {
-            let expandedWindow = newBleed.expand(visualFrame)
-            applyProgrammaticFrame(expandedWindow, to: panel)
+            applyProgrammaticFrame(newBleed.expand(visualFrame), to: panel)
         }
     }
 
@@ -484,18 +451,21 @@ public final class PrompterPanelController {
             visualSize: visualSize,
             glowBleed: Self.glowBleed
         )
-        applyPlacementState(dockedPlacement)
-        updateHostingInteractionRect(for: dockedPlacement)
-        applyProgrammaticFrame(dockedPlacement.windowFrame, to: panel, animate: true)
+        applyPlacement(dockedPlacement, to: panel, animate: true)
     }
 
     private func handleScreenParametersChanged() {
         onAvailableScreensChanged?()
         guard let panel else { return }
-        let placement = computeTargetPlacement(for: visualSize)
+        applyPlacement(computeTargetPlacement(for: visualSize), to: panel)
+    }
+
+    private func applyPlacement(_ placement: FusedPanelPlacement, to panel: PrompterPanel?, animate: Bool = false) {
         applyPlacementState(placement)
         updateHostingInteractionRect(for: placement)
-        applyProgrammaticFrame(placement.windowFrame, to: panel)
+        if let panel {
+            applyProgrammaticFrame(placement.windowFrame, to: panel, animate: animate)
+        }
     }
 
     private static func displayID(for screen: NSScreen) -> CGDirectDisplayID? {

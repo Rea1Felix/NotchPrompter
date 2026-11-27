@@ -42,7 +42,19 @@ public struct PreflightSnapshot: Equatable, Sendable {
 }
 
 @MainActor
-public final class SpeechPreflightService {
+public protocol SpeechPreflightChecking: AnyObject {
+    func currentMicrophoneStatus() -> MicrophonePermissionState
+    func requestMicrophoneAccess() async -> MicrophonePermissionState
+    func openMicrophonePrivacySettings()
+    func checkLanguageReadiness(for language: RecognitionLanguage) async -> SpeechAssetReadiness
+    func downloadModel(
+        for language: RecognitionLanguage,
+        onProgress: @escaping @MainActor (Double) -> Void
+    ) async -> SpeechAssetReadiness
+}
+
+@MainActor
+public final class SpeechPreflightService: SpeechPreflightChecking {
     public init() {}
 
     public func currentMicrophoneStatus() -> MicrophonePermissionState {

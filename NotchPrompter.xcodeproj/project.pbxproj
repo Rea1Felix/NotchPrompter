@@ -39,6 +39,11 @@
 		A20000220000000000000001 /* ObsidianGlassControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000220000000000000001 /* ObsidianGlassControls.swift */; };
 		A20000230000000000000001 /* LiquidGlassSliderPhysics.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000230000000000000001 /* LiquidGlassSliderPhysics.swift */; };
 		A20000240000000000000001 /* LiquidGlassSliderArtwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000240000000000000001 /* LiquidGlassSliderArtwork.swift */; };
+		A20000250000000000000001 /* AudioCaptureBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000250000000000000001 /* AudioCaptureBridge.swift */; };
+		A20000260000000000000001 /* SampleScriptPreset.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000260000000000000001 /* SampleScriptPreset.swift */; };
+		A20000270000000000000001 /* MainWindowHeaderBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000270000000000000001 /* MainWindowHeaderBar.swift */; };
+		A20000280000000000000001 /* ScriptWorkspacePane.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000280000000000000001 /* ScriptWorkspacePane.swift */; };
+		A20000290000000000000001 /* AppearanceControlPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000290000000000000001 /* AppearanceControlPane.swift */; };
 
 		A30000010000000000000001 /* ScriptSegmenterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000010000000000000001 /* ScriptSegmenterTests.swift */; };
 		A30000020000000000000001 /* TextNormalizerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000020000000000000001 /* TextNormalizerTests.swift */; };
@@ -108,6 +113,11 @@
 		B20000220000000000000001 /* ObsidianGlassControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ObsidianGlassControls.swift; sourceTree = "<group>"; };
 		B20000230000000000000001 /* LiquidGlassSliderPhysics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiquidGlassSliderPhysics.swift; sourceTree = "<group>"; };
 		B20000240000000000000001 /* LiquidGlassSliderArtwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiquidGlassSliderArtwork.swift; sourceTree = "<group>"; };
+		B20000250000000000000001 /* AudioCaptureBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioCaptureBridge.swift; sourceTree = "<group>"; };
+		B20000260000000000000001 /* SampleScriptPreset.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleScriptPreset.swift; sourceTree = "<group>"; };
+		B20000270000000000000001 /* MainWindowHeaderBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainWindowHeaderBar.swift; sourceTree = "<group>"; };
+		B20000280000000000000001 /* ScriptWorkspacePane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScriptWorkspacePane.swift; sourceTree = "<group>"; };
+		B20000290000000000000001 /* AppearanceControlPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppearanceControlPane.swift; sourceTree = "<group>"; };
 
 		B30000010000000000000001 /* ScriptSegmenterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScriptSegmenterTests.swift; sourceTree = "<group>"; };
 		B30000020000000000000001 /* TextNormalizerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextNormalizerTests.swift; sourceTree = "<group>"; };
@@ -206,6 +216,7 @@
 			children = (
 				B20000080000000000000001 /* NotchPrompterApp.swift */,
 				B20000070000000000000001 /* TeleprompterCoordinator.swift */,
+				B20000260000000000000001 /* SampleScriptPreset.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -225,6 +236,7 @@
 			isa = PBXGroup;
 			children = (
 				B20000020000000000000001 /* AppleSpeechEngine.swift */,
+				B20000250000000000000001 /* AudioCaptureBridge.swift */,
 				B20000010000000000000001 /* SpeechPreflightService.swift */,
 			);
 			path = Speech;
@@ -235,6 +247,9 @@
 			children = (
 				G24100010000000000000001 /* DesignSystem */,
 				B20000090000000000000001 /* MainWindowView.swift */,
+				B20000270000000000000001 /* MainWindowHeaderBar.swift */,
+				B20000280000000000000001 /* ScriptWorkspacePane.swift */,
+				B20000290000000000000001 /* AppearanceControlPane.swift */,
 				B20000100000000000000001 /* PrompterOverlayView.swift */,
 			);
 			path = Views;
@@ -452,6 +467,11 @@
 				A20000220000000000000001 /* ObsidianGlassControls.swift in Sources */,
 				A20000230000000000000001 /* LiquidGlassSliderPhysics.swift in Sources */,
 				A20000240000000000000001 /* LiquidGlassSliderArtwork.swift in Sources */,
+				A20000250000000000000001 /* AudioCaptureBridge.swift in Sources */,
+				A20000260000000000000001 /* SampleScriptPreset.swift in Sources */,
+				A20000270000000000000001 /* MainWindowHeaderBar.swift in Sources */,
+				A20000280000000000000001 /* ScriptWorkspacePane.swift in Sources */,
+				A20000290000000000000001 /* AppearanceControlPane.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

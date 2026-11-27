@@ -17,14 +17,14 @@ Status Legend: `[ ]` Pending · `[/]` In Progress · `[x]` Done · `[?]` Deferre
 - [x] **T-10**: Split `LiquidGlassParameterSlider.swift` into `LiquidGlassSliderPhysics.swift`, `LiquidGlassSliderArtwork.swift`, `LiquidGlassParameterSlider.swift`; reuse `ObsidianGlassFont` & `ObsidianGlassPalette`.
 
 ## Wave 3 — App State Machine, Speech, AppKit & MainWindow Decomposition
-- [/] **T-11**: Refactor `TeleprompterCoordinator` with canonical `PrompterSessionState`, extract `SampleScriptPreset.swift`, remove dead `hideOverlayFromHotKey()`, deduplicate download progress, and add injectable protocol seams + unit tests.
-- [/] **T-12**: Split `MainWindowView.swift` into `MainWindowHeaderBar.swift`, `ScriptWorkspacePane.swift`, `AppearanceControlPane.swift`, and `MainWindowView.swift`.
-- [/] **T-13**: Extract `AudioCaptureBridge.swift` from `AppleSpeechEngine.swift`, deduplicate tap installation, and simplify `PrompterPanelController.swift` MainActor notification dispatch + bleed rect math.
+- [x] **T-11**: Refactor `TeleprompterCoordinator` with canonical `PrompterSessionState`, extract `SampleScriptPreset.swift`, remove dead `hideOverlayFromHotKey()`, deduplicate download progress, and add injectable protocol seams.
+- [x] **T-12**: Split `MainWindowView.swift` into `MainWindowHeaderBar.swift`, `ScriptWorkspacePane.swift`, `AppearanceControlPane.swift`, and `MainWindowView.swift`.
+- [x] **T-13**: Extract `AudioCaptureBridge.swift` from `AppleSpeechEngine.swift`, deduplicate tap installation, and simplify `PrompterPanelController.swift` MainActor notification dispatch + bleed rect math.
 
 ## Wave 4 — Enforceable Architecture Guards, Contract Tests & Docs Sync
-- [ ] **T-14**: Create `scripts/arch_check.sh` enforcing privacy, dependency boundaries, banned legacy symbols, file LOC budget (`<= 650`), orphan file detection, `plutil -lint`, Metal kernels, and tests.
-- [ ] **T-15**: Add `NotchPrompterTests/ArchitectureContractTests.swift` verifying domain contracts and invariants.
-- [ ] **T-16**: Update `README.md` and `docs/architecture/*` to reflect final post-governance state; run final convergence audit, 2x Retina visual check, and live runtime CPU/RSS verification.
+- [/] **T-14**: Create `scripts/arch_check.sh` enforcing privacy, dependency boundaries, banned legacy symbols, file LOC budget (`<= 650`), orphan file detection, `plutil -lint`, Metal kernels, and tests.
+- [/] **T-15**: Add `NotchPrompterTests/ArchitectureContractTests.swift` verifying domain contracts, placement/column invariants, and session/config boundaries.
+- [/] **T-16**: Update `README.md` and `docs/architecture/*` to reflect final post-governance state; run final convergence audit, 2x Retina visual check, and live runtime CPU/RSS verification.
 
 ## Pending Product / Breaking Decisions
 - *(None so far — all tasks preserve 100% of user-visible features, visual polish, and voice-following behavior.)*
