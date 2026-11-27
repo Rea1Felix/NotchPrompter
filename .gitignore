@@ -1,0 +1,9 @@
+.DS_Store
+.derivedData/
+build/
+DerivedData/
+*.xcuserdata/
+xcuserdata/
+*.xcscmblueprint
+*.xccheckout
+*.moved-aside

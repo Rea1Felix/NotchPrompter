@@ -1,0 +1,631 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A10000010000000000000001 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000010000000000000001 /* Models.swift */; };
+		A10000020000000000000001 /* ScriptSegmenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000020000000000000001 /* ScriptSegmenter.swift */; };
+		A10000030000000000000001 /* TextNormalizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000030000000000000001 /* TextNormalizer.swift */; };
+		A10000040000000000000001 /* TeleprompterMatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000040000000000000001 /* TeleprompterMatcher.swift */; };
+		A10000050000000000000001 /* NotchPlacementCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000050000000000000001 /* NotchPlacementCalculator.swift */; };
+
+		A20000010000000000000001 /* SpeechPreflightService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000010000000000000001 /* SpeechPreflightService.swift */; };
+		A20000020000000000000001 /* AppleSpeechEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000020000000000000001 /* AppleSpeechEngine.swift */; };
+		A20000030000000000000001 /* PrompterPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000030000000000000001 /* PrompterPanel.swift */; };
+		A20000040000000000000001 /* PrompterPanelController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000040000000000000001 /* PrompterPanelController.swift */; };
+		A20000050000000000000001 /* GlobalHotKeyManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000050000000000000001 /* GlobalHotKeyManager.swift */; };
+		A20000060000000000000001 /* MenuBarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000060000000000000001 /* MenuBarController.swift */; };
+		A20000070000000000000001 /* TeleprompterCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000070000000000000001 /* TeleprompterCoordinator.swift */; };
+		A20000080000000000000001 /* NotchPrompterApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000080000000000000001 /* NotchPrompterApp.swift */; };
+		A20000090000000000000001 /* MainWindowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000090000000000000001 /* MainWindowView.swift */; };
+		A20000100000000000000001 /* PrompterOverlayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000100000000000000001 /* PrompterOverlayView.swift */; };
+		A20000120000000000000001 /* NotchFusedShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000120000000000000001 /* NotchFusedShape.swift */; };
+		A20000130000000000000001 /* PrismaticGlowBorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000130000000000000001 /* PrismaticGlowBorder.swift */; };
+		A20000140000000000000001 /* LiveNotchPreviewCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000140000000000000001 /* LiveNotchPreviewCard.swift */; };
+		A20000150000000000000001 /* PrismaticGlow.metal in Sources */ = {isa = PBXBuildFile; fileRef = B20000150000000000000001 /* PrismaticGlow.metal */; };
+		A20000160000000000000001 /* LiquidGlassThumb.metal in Sources */ = {isa = PBXBuildFile; fileRef = B20000160000000000000001 /* LiquidGlassThumb.metal */; };
+		A20000170000000000000001 /* LiquidGlassParameterSlider.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000170000000000000001 /* LiquidGlassParameterSlider.swift */; };
+		A20000180000000000000001 /* ObsidianGlassDesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000180000000000000001 /* ObsidianGlassDesignSystem.swift */; };
+
+		A30000010000000000000001 /* ScriptSegmenterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000010000000000000001 /* ScriptSegmenterTests.swift */; };
+		A30000020000000000000001 /* TextNormalizerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000020000000000000001 /* TextNormalizerTests.swift */; };
+		A30000030000000000000001 /* TeleprompterMatcherTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000030000000000000001 /* TeleprompterMatcherTests.swift */; };
+		A30000040000000000000001 /* NotchPlacementCalculatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000040000000000000001 /* NotchPlacementCalculatorTests.swift */; };
+
+		A40000010000000000000001 /* libNotchPrompterCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = P10000010000000000000001 /* libNotchPrompterCore.a */; };
+		A40000020000000000000001 /* Speech.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F10000010000000000000001 /* Speech.framework */; };
+		A40000030000000000000001 /* AVFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F10000020000000000000001 /* AVFoundation.framework */; };
+		A40000040000000000000001 /* AVFAudio.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F10000030000000000000001 /* AVFAudio.framework */; };
+		A40000050000000000000001 /* CoreMedia.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F10000040000000000000001 /* CoreMedia.framework */; };
+		A40000060000000000000001 /* Carbon.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F10000050000000000000001 /* Carbon.framework */; };
+		A40000070000000000000001 /* AppKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F10000060000000000000001 /* AppKit.framework */; };
+		A40000080000000000000001 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F10000070000000000000001 /* SwiftUI.framework */; };
+		A40000090000000000000001 /* libNotchPrompterCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = P10000010000000000000001 /* libNotchPrompterCore.a */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		C10000010000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D00000010000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = T10000010000000000000001;
+			remoteInfo = NotchPrompterCore;
+		};
+		C10000020000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D00000010000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = T10000010000000000000001;
+			remoteInfo = NotchPrompterCore;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		B10000010000000000000001 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		B10000020000000000000001 /* ScriptSegmenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScriptSegmenter.swift; sourceTree = "<group>"; };
+		B10000030000000000000001 /* TextNormalizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextNormalizer.swift; sourceTree = "<group>"; };
+		B10000040000000000000001 /* TeleprompterMatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeleprompterMatcher.swift; sourceTree = "<group>"; };
+		B10000050000000000000001 /* NotchPlacementCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchPlacementCalculator.swift; sourceTree = "<group>"; };
+
+		B20000010000000000000001 /* SpeechPreflightService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechPreflightService.swift; sourceTree = "<group>"; };
+		B20000020000000000000001 /* AppleSpeechEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleSpeechEngine.swift; sourceTree = "<group>"; };
+		B20000030000000000000001 /* PrompterPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrompterPanel.swift; sourceTree = "<group>"; };
+		B20000040000000000000001 /* PrompterPanelController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrompterPanelController.swift; sourceTree = "<group>"; };
+		B20000050000000000000001 /* GlobalHotKeyManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalHotKeyManager.swift; sourceTree = "<group>"; };
+		B20000060000000000000001 /* MenuBarController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarController.swift; sourceTree = "<group>"; };
+		B20000070000000000000001 /* TeleprompterCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeleprompterCoordinator.swift; sourceTree = "<group>"; };
+		B20000080000000000000001 /* NotchPrompterApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchPrompterApp.swift; sourceTree = "<group>"; };
+		B20000090000000000000001 /* MainWindowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainWindowView.swift; sourceTree = "<group>"; };
+		B20000100000000000000001 /* PrompterOverlayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrompterOverlayView.swift; sourceTree = "<group>"; };
+		B20000110000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		B20000120000000000000001 /* NotchFusedShape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchFusedShape.swift; sourceTree = "<group>"; };
+		B20000130000000000000001 /* PrismaticGlowBorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrismaticGlowBorder.swift; sourceTree = "<group>"; };
+		B20000140000000000000001 /* LiveNotchPreviewCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveNotchPreviewCard.swift; sourceTree = "<group>"; };
+		B20000150000000000000001 /* PrismaticGlow.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = PrismaticGlow.metal; sourceTree = "<group>"; };
+		B20000160000000000000001 /* LiquidGlassThumb.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = LiquidGlassThumb.metal; sourceTree = "<group>"; };
+		B20000170000000000000001 /* LiquidGlassParameterSlider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiquidGlassParameterSlider.swift; sourceTree = "<group>"; };
+		B20000180000000000000001 /* ObsidianGlassDesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ObsidianGlassDesignSystem.swift; sourceTree = "<group>"; };
+
+		B30000010000000000000001 /* ScriptSegmenterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScriptSegmenterTests.swift; sourceTree = "<group>"; };
+		B30000020000000000000001 /* TextNormalizerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextNormalizerTests.swift; sourceTree = "<group>"; };
+		B30000030000000000000001 /* TeleprompterMatcherTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeleprompterMatcherTests.swift; sourceTree = "<group>"; };
+		B30000040000000000000001 /* NotchPlacementCalculatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchPlacementCalculatorTests.swift; sourceTree = "<group>"; };
+
+		F10000010000000000000001 /* Speech.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Speech.framework; path = System/Library/Frameworks/Speech.framework; sourceTree = SDKROOT; };
+		F10000020000000000000001 /* AVFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVFoundation.framework; path = System/Library/Frameworks/AVFoundation.framework; sourceTree = SDKROOT; };
+		F10000030000000000000001 /* AVFAudio.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVFAudio.framework; path = System/Library/Frameworks/AVFAudio.framework; sourceTree = SDKROOT; };
+		F10000040000000000000001 /* CoreMedia.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreMedia.framework; path = System/Library/Frameworks/CoreMedia.framework; sourceTree = SDKROOT; };
+		F10000050000000000000001 /* Carbon.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Carbon.framework; path = System/Library/Frameworks/Carbon.framework; sourceTree = SDKROOT; };
+		F10000060000000000000001 /* AppKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AppKit.framework; path = System/Library/Frameworks/AppKit.framework; sourceTree = SDKROOT; };
+		F10000070000000000000001 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
+
+		P10000010000000000000001 /* libNotchPrompterCore.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libNotchPrompterCore.a; sourceTree = BUILT_PRODUCTS_DIR; };
+		P10000020000000000000001 /* NotchPrompter.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NotchPrompter.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		P10000030000000000000001 /* NotchPrompterTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = NotchPrompterTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		E10000010000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E10000020000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A40000010000000000000001 /* libNotchPrompterCore.a in Frameworks */,
+				A40000020000000000000001 /* Speech.framework in Frameworks */,
+				A40000030000000000000001 /* AVFoundation.framework in Frameworks */,
+				A40000040000000000000001 /* AVFAudio.framework in Frameworks */,
+				A40000050000000000000001 /* CoreMedia.framework in Frameworks */,
+				A40000060000000000000001 /* Carbon.framework in Frameworks */,
+				A40000070000000000000001 /* AppKit.framework in Frameworks */,
+				A40000080000000000000001 /* SwiftUI.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E10000030000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A40000090000000000000001 /* libNotchPrompterCore.a in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		G00000010000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				G10000010000000000000001 /* NotchPrompterCore */,
+				G20000010000000000000001 /* NotchPrompter */,
+				G30000010000000000000001 /* NotchPrompterTests */,
+				G40000010000000000000001 /* Frameworks */,
+				G50000010000000000000001 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		G10000010000000000000001 /* NotchPrompterCore */ = {
+			isa = PBXGroup;
+			children = (
+				B10000010000000000000001 /* Models.swift */,
+				B10000020000000000000001 /* ScriptSegmenter.swift */,
+				B10000030000000000000001 /* TextNormalizer.swift */,
+				B10000040000000000000001 /* TeleprompterMatcher.swift */,
+				B10000050000000000000001 /* NotchPlacementCalculator.swift */,
+			);
+			path = NotchPrompterCore;
+			sourceTree = "<group>";
+		};
+		G20000010000000000000001 /* NotchPrompter */ = {
+			isa = PBXGroup;
+			children = (
+				B20000110000000000000001 /* Info.plist */,
+				G21000010000000000000001 /* App */,
+				G22000010000000000000001 /* AppKit */,
+				G23000010000000000000001 /* Speech */,
+				G24000010000000000000001 /* Views */,
+			);
+			path = NotchPrompter;
+			sourceTree = "<group>";
+		};
+		G21000010000000000000001 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				B20000080000000000000001 /* NotchPrompterApp.swift */,
+				B20000070000000000000001 /* TeleprompterCoordinator.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		G22000010000000000000001 /* AppKit */ = {
+			isa = PBXGroup;
+			children = (
+				B20000050000000000000001 /* GlobalHotKeyManager.swift */,
+				B20000060000000000000001 /* MenuBarController.swift */,
+				B20000030000000000000001 /* PrompterPanel.swift */,
+				B20000040000000000000001 /* PrompterPanelController.swift */,
+			);
+			path = AppKit;
+			sourceTree = "<group>";
+		};
+		G23000010000000000000001 /* Speech */ = {
+			isa = PBXGroup;
+			children = (
+				B20000020000000000000001 /* AppleSpeechEngine.swift */,
+				B20000010000000000000001 /* SpeechPreflightService.swift */,
+			);
+			path = Speech;
+			sourceTree = "<group>";
+		};
+		G24000010000000000000001 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				G24100010000000000000001 /* DesignSystem */,
+				B20000090000000000000001 /* MainWindowView.swift */,
+				B20000100000000000000001 /* PrompterOverlayView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		G24100010000000000000001 /* DesignSystem */ = {
+			isa = PBXGroup;
+			children = (
+				B20000120000000000000001 /* NotchFusedShape.swift */,
+				B20000130000000000000001 /* PrismaticGlowBorder.swift */,
+				B20000140000000000000001 /* LiveNotchPreviewCard.swift */,
+				B20000150000000000000001 /* PrismaticGlow.metal */,
+				B20000160000000000000001 /* LiquidGlassThumb.metal */,
+				B20000170000000000000001 /* LiquidGlassParameterSlider.swift */,
+				B20000180000000000000001 /* ObsidianGlassDesignSystem.swift */,
+			);
+			path = DesignSystem;
+			sourceTree = "<group>";
+		};
+		G30000010000000000000001 /* NotchPrompterTests */ = {
+			isa = PBXGroup;
+			children = (
+				B30000010000000000000001 /* ScriptSegmenterTests.swift */,
+				B30000020000000000000001 /* TextNormalizerTests.swift */,
+				B30000030000000000000001 /* TeleprompterMatcherTests.swift */,
+				B30000040000000000000001 /* NotchPlacementCalculatorTests.swift */,
+			);
+			path = NotchPrompterTests;
+			sourceTree = "<group>";
+		};
+		G40000010000000000000001 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				F10000010000000000000001 /* Speech.framework */,
+				F10000020000000000000001 /* AVFoundation.framework */,
+				F10000030000000000000001 /* AVFAudio.framework */,
+				F10000040000000000000001 /* CoreMedia.framework */,
+				F10000050000000000000001 /* Carbon.framework */,
+				F10000060000000000000001 /* AppKit.framework */,
+				F10000070000000000000001 /* SwiftUI.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		G50000010000000000000001 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				P10000010000000000000001 /* libNotchPrompterCore.a */,
+				P10000020000000000000001 /* NotchPrompter.app */,
+				P10000030000000000000001 /* NotchPrompterTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		T10000010000000000000001 /* NotchPrompterCore */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = L10000010000000000000001 /* Build configuration list for PBXNativeTarget "NotchPrompterCore" */;
+			buildPhases = (
+				S10000010000000000000001 /* Sources */,
+				E10000010000000000000001 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = NotchPrompterCore;
+			productName = NotchPrompterCore;
+			productReference = P10000010000000000000001 /* libNotchPrompterCore.a */;
+			productType = "com.apple.product-type.library.static";
+		};
+		T20000010000000000000001 /* NotchPrompter */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = L20000010000000000000001 /* Build configuration list for PBXNativeTarget "NotchPrompter" */;
+			buildPhases = (
+				S20000010000000000000001 /* Sources */,
+				E10000020000000000000001 /* Frameworks */,
+				R20000010000000000000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D10000010000000000000001 /* PBXTargetDependency */,
+			);
+			name = NotchPrompter;
+			productName = NotchPrompter;
+			productReference = P10000020000000000000001 /* NotchPrompter.app */;
+			productType = "com.apple.product-type.application";
+		};
+		T30000010000000000000001 /* NotchPrompterTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = L30000010000000000000001 /* Build configuration list for PBXNativeTarget "NotchPrompterTests" */;
+			buildPhases = (
+				S30000010000000000000001 /* Sources */,
+				E10000030000000000000001 /* Frameworks */,
+				R30000010000000000000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D10000020000000000000001 /* PBXTargetDependency */,
+			);
+			name = NotchPrompterTests;
+			productName = NotchPrompterTests;
+			productReference = P10000030000000000000001 /* NotchPrompterTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		D00000010000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2700;
+				LastUpgradeCheck = 2700;
+				TargetAttributes = {
+					T10000010000000000000001 = {
+						CreatedOnToolsVersion = 27.0;
+					};
+					T20000010000000000000001 = {
+						CreatedOnToolsVersion = 27.0;
+					};
+					T30000010000000000000001 = {
+						CreatedOnToolsVersion = 27.0;
+					};
+				};
+			};
+			buildConfigurationList = L00000010000000000000001 /* Build configuration list for PBXProject "NotchPrompter" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = zh_TW;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				zh_TW,
+				Base,
+			);
+			mainGroup = G00000010000000000000001;
+			productRefGroup = G50000010000000000000001 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				T10000010000000000000001 /* NotchPrompterCore */,
+				T20000010000000000000001 /* NotchPrompter */,
+				T30000010000000000000001 /* NotchPrompterTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		R20000010000000000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		R30000010000000000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		S10000010000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000010000000000000001 /* Models.swift in Sources */,
+				A10000020000000000000001 /* ScriptSegmenter.swift in Sources */,
+				A10000030000000000000001 /* TextNormalizer.swift in Sources */,
+				A10000040000000000000001 /* TeleprompterMatcher.swift in Sources */,
+				A10000050000000000000001 /* NotchPlacementCalculator.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		S20000010000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A20000010000000000000001 /* SpeechPreflightService.swift in Sources */,
+				A20000020000000000000001 /* AppleSpeechEngine.swift in Sources */,
+				A20000030000000000000001 /* PrompterPanel.swift in Sources */,
+				A20000040000000000000001 /* PrompterPanelController.swift in Sources */,
+				A20000050000000000000001 /* GlobalHotKeyManager.swift in Sources */,
+				A20000060000000000000001 /* MenuBarController.swift in Sources */,
+				A20000070000000000000001 /* TeleprompterCoordinator.swift in Sources */,
+				A20000080000000000000001 /* NotchPrompterApp.swift in Sources */,
+				A20000090000000000000001 /* MainWindowView.swift in Sources */,
+				A20000100000000000000001 /* PrompterOverlayView.swift in Sources */,
+				A20000120000000000000001 /* NotchFusedShape.swift in Sources */,
+				A20000130000000000000001 /* PrismaticGlowBorder.swift in Sources */,
+				A20000140000000000000001 /* LiveNotchPreviewCard.swift in Sources */,
+				A20000150000000000000001 /* PrismaticGlow.metal in Sources */,
+				A20000160000000000000001 /* LiquidGlassThumb.metal in Sources */,
+				A20000170000000000000001 /* LiquidGlassParameterSlider.swift in Sources */,
+				A20000180000000000000001 /* ObsidianGlassDesignSystem.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		S30000010000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A30000010000000000000001 /* ScriptSegmenterTests.swift in Sources */,
+				A30000020000000000000001 /* TextNormalizerTests.swift in Sources */,
+				A30000030000000000000001 /* TeleprompterMatcherTests.swift in Sources */,
+				A30000040000000000000001 /* NotchPlacementCalculatorTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		D10000010000000000000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = T10000010000000000000001 /* NotchPrompterCore */;
+			targetProxy = C10000010000000000000001 /* PBXContainerItemProxy */;
+		};
+		D10000020000000000000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = T10000010000000000000001 /* NotchPrompterCore */;
+			targetProxy = C10000020000000000000001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		X00000010000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		X00000020000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		X10000010000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				EXECUTABLE_PREFIX = lib;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		X10000020000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				EXECUTABLE_PREFIX = lib;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		X20000010000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = NotchPrompter/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.notchprompter.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		X20000020000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = NotchPrompter/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.notchprompter.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		X30000010000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.notchprompter.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		X30000020000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.notchprompter.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		L00000010000000000000001 /* Build configuration list for PBXProject "NotchPrompter" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				X00000010000000000000001 /* Debug */,
+				X00000020000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		L10000010000000000000001 /* Build configuration list for PBXNativeTarget "NotchPrompterCore" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				X10000010000000000000001 /* Debug */,
+				X10000020000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		L20000010000000000000001 /* Build configuration list for PBXNativeTarget "NotchPrompter" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				X20000010000000000000001 /* Debug */,
+				X20000020000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		L30000010000000000000001 /* Build configuration list for PBXNativeTarget "NotchPrompterTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				X30000010000000000000001 /* Debug */,
+				X30000020000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = D00000010000000000000001 /* Project object */;
+}
