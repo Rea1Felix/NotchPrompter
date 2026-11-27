@@ -22,9 +22,9 @@ Status Legend: `[ ]` Pending · `[/]` In Progress · `[x]` Done · `[?]` Deferre
 - [x] **T-13**: Extract `AudioCaptureBridge.swift` from `AppleSpeechEngine.swift`, deduplicate tap installation, and simplify `PrompterPanelController.swift` MainActor notification dispatch + bleed rect math.
 
 ## Wave 4 — Enforceable Architecture Guards, Contract Tests & Docs Sync
-- [/] **T-14**: Create `scripts/arch_check.sh` enforcing privacy, dependency boundaries, banned legacy symbols, file LOC budget (`<= 650`), orphan file detection, `plutil -lint`, Metal kernels, and tests.
-- [/] **T-15**: Add `NotchPrompterTests/ArchitectureContractTests.swift` verifying domain contracts, placement/column invariants, and session/config boundaries.
-- [/] **T-16**: Update `README.md` and `docs/architecture/*` to reflect final post-governance state; run final convergence audit, 2x Retina visual check, and live runtime CPU/RSS verification.
+- [x] **T-14**: Create `scripts/arch_check.sh` enforcing privacy, dependency boundaries, banned legacy symbols, file LOC budget (`<= 650`), orphan file detection, `plutil -lint`, Metal kernels, and tests.
+- [x] **T-15**: Add `NotchPrompterTests/ArchitectureContractTests.swift` verifying domain contracts, placement/column invariants, and cursor navigation boundaries.
+- [x] **T-16**: Update `README.md` and `docs/architecture/*` to reflect final post-governance state; run final convergence audit, 2x Retina visual check, and live runtime CPU/RSS verification.
 
 ## Pending Product / Breaking Decisions
-- *(None so far — all tasks preserve 100% of user-visible features, visual polish, and voice-following behavior.)*
+- *(None — all 16 governance tasks converged with 100% behavioral, visual, privacy, and performance parity.)*

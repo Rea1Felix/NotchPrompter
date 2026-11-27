@@ -50,6 +50,7 @@
 		A30000030000000000000001 /* TeleprompterMatcherTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000030000000000000001 /* TeleprompterMatcherTests.swift */; };
 		A30000040000000000000001 /* NotchPlacementCalculatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000040000000000000001 /* NotchPlacementCalculatorTests.swift */; };
 		A30000050000000000000001 /* CoreDomainGovernanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000050000000000000001 /* CoreDomainGovernanceTests.swift */; };
+		A30000060000000000000001 /* ArchitectureContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000060000000000000001 /* ArchitectureContractTests.swift */; };
 
 		A40000010000000000000001 /* libNotchPrompterCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = P10000010000000000000001 /* libNotchPrompterCore.a */; };
 		A40000020000000000000001 /* Speech.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F10000010000000000000001 /* Speech.framework */; };
@@ -124,6 +125,7 @@
 		B30000030000000000000001 /* TeleprompterMatcherTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeleprompterMatcherTests.swift; sourceTree = "<group>"; };
 		B30000040000000000000001 /* NotchPlacementCalculatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchPlacementCalculatorTests.swift; sourceTree = "<group>"; };
 		B30000050000000000000001 /* CoreDomainGovernanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreDomainGovernanceTests.swift; sourceTree = "<group>"; };
+		B30000060000000000000001 /* ArchitectureContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchitectureContractTests.swift; sourceTree = "<group>"; };
 
 		F10000010000000000000001 /* Speech.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Speech.framework; path = System/Library/Frameworks/Speech.framework; sourceTree = SDKROOT; };
 		F10000020000000000000001 /* AVFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVFoundation.framework; path = System/Library/Frameworks/AVFoundation.framework; sourceTree = SDKROOT; };
@@ -282,6 +284,7 @@
 				B30000030000000000000001 /* TeleprompterMatcherTests.swift */,
 				B30000040000000000000001 /* NotchPlacementCalculatorTests.swift */,
 				B30000050000000000000001 /* CoreDomainGovernanceTests.swift */,
+				B30000060000000000000001 /* ArchitectureContractTests.swift */,
 			);
 			path = NotchPrompterTests;
 			sourceTree = "<group>";
@@ -484,6 +487,7 @@
 				A30000030000000000000001 /* TeleprompterMatcherTests.swift in Sources */,
 				A30000040000000000000001 /* NotchPlacementCalculatorTests.swift in Sources */,
 				A30000050000000000000001 /* CoreDomainGovernanceTests.swift in Sources */,
+				A30000060000000000000001 /* ArchitectureContractTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

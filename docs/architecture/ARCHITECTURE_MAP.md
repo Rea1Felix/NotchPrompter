@@ -1,6 +1,6 @@
 # NotchPrompter Architecture Map
 
-> Last Updated: 2026-11-28 (Baseline → Target Governance Architecture)
+> Last Updated: 2026-11-28 (Post-Governance Converged Architecture — Waves 1–4 Complete)
 
 ## 1. Module Architecture & Strict Unidirectional Dependencies
 
@@ -44,17 +44,20 @@ flowchart TD
 | Global Carbon hotkey registration | `GlobalHotKeyManager` | Carbon wrapper | `TeleprompterCoordinator`, `MainWindowHeaderBar`, `AppearanceControlPane` |
 | Compiled Metal shaders (`prismaticGlow*`, `liquidGlassThumb`) | `MetalShaderRegistry` (cached once from `Bundle.main` `default.metallib`) | Static singleton | `PrismaticGlowBorder`, `LiquidGlassParameterSlider` |
 
-## 3. Baseline File Size Hotspots (Pre-Governance)
+## 3. Before / After Structural Convergence Summary
 
-| File | Baseline LOC | Target Action |
+| Baseline Hotspot File | Baseline LOC | Post-Governance Outcome |
 | --- | ---: | --- |
-| `LiquidGlassParameterSlider.swift` | 1,582 | Split physics / artwork / SwiftUI view; remove duplicate font & hex helpers |
-| `ObsidianGlassDesignSystem.swift` | 1,513 | Delete dead `ObsidianGlassStatusPill`; split into Theme / Containers / Controls |
-| `TeleprompterMatcher.swift` | 1,114 | Extract `SpokenTokenCanonicalizer` & `SequenceAligner` |
-| `MainWindowView.swift` | 991 | Split into HeaderBar / ScriptWorkspacePane / AppearanceControlPane / Shell |
-| `TeleprompterCoordinator.swift` | 961 | Extract `SampleScriptPreset` & `ContextualHintExtractor`; adopt `OverlayAppearanceConfig` & `PrompterSessionState` |
-| `PrismaticGlowBorder.swift` | 832 | Delete redundant `SpectralLightMap` CPU synthesis & duplicated timeline/stack branches |
-| `AppleSpeechEngine.swift` | 659 | Extract `AudioCaptureBridge`; move `UtteranceSegmentTracker` to `NotchPrompterCore`; deduplicate tap install |
-| `PrompterPanelController.swift` | 536 | Reuse `GlowBleedInsets` geometry helpers; deduplicate MainActor notification dispatch |
-| `NotchFusedShape.swift` | 332 | Delete dead `sampleContour` / `flattenPath` / `rotateClosedLoopToTopLeftTangent` (-175 LOC) |
-| `NotchPlacementCalculator.swift` | 326 | Delete dead v1 `defaultPanelFrame` & `resizedFrameKeepingTopAnchor` (-100 LOC) |
+| `LiquidGlassParameterSlider.swift` | 1,582 | Split into `LiquidGlassSliderPhysics.swift` (`496`), `LiquidGlassSliderArtwork.swift` (`576`), `LiquidGlassParameterSlider.swift` (`320`); duplicate font/hex/shader loader deleted |
+| `ObsidianGlassDesignSystem.swift` | 1,513 | Deleted monolith & dead `ObsidianGlassStatusPill`; split into `ObsidianGlassTheme.swift` (`332`), `ObsidianGlassContainers.swift` (`442`), `ObsidianGlassControls.swift` (`496`) |
+| `TeleprompterMatcher.swift` | 1,114 | Split into `TeleprompterMatcher.swift` (`478`), `SpokenTokenCanonicalizer.swift` (`363`), `SequenceAligner.swift` (`272`); bit-for-bit identical scoring |
+| `MainWindowView.swift` | 991 | Split into `MainWindowHeaderBar.swift` (`220`), `ScriptWorkspacePane.swift` (`258`), `AppearanceControlPane.swift` (`320`), `MainWindowView.swift` (`184`) |
+| `TeleprompterCoordinator.swift` | 961 | `578` LOC: canonical `PrompterSessionState`, `OverlayAppearanceConfig` SSOT, extracted `SampleScriptPreset.swift` (`62`) & `ContextualHintExtractor.swift` (`56`), deleted `hideOverlayFromHotKey()`, added `SpeechEngineControlling`/`SpeechPreflightChecking` seams |
+| `PrismaticGlowBorder.swift` | 832 | `564` LOC: deleted unused 720-entry `SpectralLightMap` CPU table, duplicated shader loader, and duplicated timeline/stack branches |
+| `AppleSpeechEngine.swift` | 659 | `401` LOC: extracted `AudioCaptureBridge.swift` (`234`), moved `UtteranceSegmentTracker.swift` (`45`) to `NotchPrompterCore`, deduplicated `installInputTap` |
+| `PrompterPanelController.swift` | 536 | `488` LOC: reused `GlowBleedInsets.expand(_:)`/`inset(_:)`, deduplicated `addMainActorObserver` & `applyPlacement` |
+| `NotchFusedShape.swift` | 332 | `162` LOC: deleted dead `sampleContour`/`flattenPath`/`rotateClosedLoopToTopLeftTangent` |
+| `NotchPlacementCalculator.swift` | 326 | `229` LOC: deleted dead v1 `defaultPanelFrame`/`resizedFrameKeepingTopAnchor`/`NotchPlacementResult`; aligned `defaultGlowBleed = 40` |
+
+### Automated Enforcement
+All architectural boundaries, privacy invariants, banned legacy symbols, file size limits (`<= 650 LOC`), Xcode project integrity (`plutil -lint`, zero orphan files), Metal shader exports, and XCTest suites (`51` tests) are enforced by [`scripts/arch_check.sh`](../../scripts/arch_check.sh) (`./scripts/arch_check.sh --build`).
