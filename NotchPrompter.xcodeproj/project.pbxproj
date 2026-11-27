@@ -33,7 +33,12 @@
 		A20000150000000000000001 /* PrismaticGlow.metal in Sources */ = {isa = PBXBuildFile; fileRef = B20000150000000000000001 /* PrismaticGlow.metal */; };
 		A20000160000000000000001 /* LiquidGlassThumb.metal in Sources */ = {isa = PBXBuildFile; fileRef = B20000160000000000000001 /* LiquidGlassThumb.metal */; };
 		A20000170000000000000001 /* LiquidGlassParameterSlider.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000170000000000000001 /* LiquidGlassParameterSlider.swift */; };
-		A20000180000000000000001 /* ObsidianGlassDesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000180000000000000001 /* ObsidianGlassDesignSystem.swift */; };
+		A20000190000000000000001 /* MetalShaderRegistry.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000190000000000000001 /* MetalShaderRegistry.swift */; };
+		A20000200000000000000001 /* ObsidianGlassTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000200000000000000001 /* ObsidianGlassTheme.swift */; };
+		A20000210000000000000001 /* ObsidianGlassContainers.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000210000000000000001 /* ObsidianGlassContainers.swift */; };
+		A20000220000000000000001 /* ObsidianGlassControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000220000000000000001 /* ObsidianGlassControls.swift */; };
+		A20000230000000000000001 /* LiquidGlassSliderPhysics.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000230000000000000001 /* LiquidGlassSliderPhysics.swift */; };
+		A20000240000000000000001 /* LiquidGlassSliderArtwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000240000000000000001 /* LiquidGlassSliderArtwork.swift */; };
 
 		A30000010000000000000001 /* ScriptSegmenterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000010000000000000001 /* ScriptSegmenterTests.swift */; };
 		A30000020000000000000001 /* TextNormalizerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000020000000000000001 /* TextNormalizerTests.swift */; };
@@ -97,7 +102,12 @@
 		B20000150000000000000001 /* PrismaticGlow.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = PrismaticGlow.metal; sourceTree = "<group>"; };
 		B20000160000000000000001 /* LiquidGlassThumb.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = LiquidGlassThumb.metal; sourceTree = "<group>"; };
 		B20000170000000000000001 /* LiquidGlassParameterSlider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiquidGlassParameterSlider.swift; sourceTree = "<group>"; };
-		B20000180000000000000001 /* ObsidianGlassDesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ObsidianGlassDesignSystem.swift; sourceTree = "<group>"; };
+		B20000190000000000000001 /* MetalShaderRegistry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetalShaderRegistry.swift; sourceTree = "<group>"; };
+		B20000200000000000000001 /* ObsidianGlassTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ObsidianGlassTheme.swift; sourceTree = "<group>"; };
+		B20000210000000000000001 /* ObsidianGlassContainers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ObsidianGlassContainers.swift; sourceTree = "<group>"; };
+		B20000220000000000000001 /* ObsidianGlassControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ObsidianGlassControls.swift; sourceTree = "<group>"; };
+		B20000230000000000000001 /* LiquidGlassSliderPhysics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiquidGlassSliderPhysics.swift; sourceTree = "<group>"; };
+		B20000240000000000000001 /* LiquidGlassSliderArtwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiquidGlassSliderArtwork.swift; sourceTree = "<group>"; };
 
 		B30000010000000000000001 /* ScriptSegmenterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScriptSegmenterTests.swift; sourceTree = "<group>"; };
 		B30000020000000000000001 /* TextNormalizerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextNormalizerTests.swift; sourceTree = "<group>"; };
@@ -239,7 +249,12 @@
 				B20000150000000000000001 /* PrismaticGlow.metal */,
 				B20000160000000000000001 /* LiquidGlassThumb.metal */,
 				B20000170000000000000001 /* LiquidGlassParameterSlider.swift */,
-				B20000180000000000000001 /* ObsidianGlassDesignSystem.swift */,
+				B20000190000000000000001 /* MetalShaderRegistry.swift */,
+				B20000200000000000000001 /* ObsidianGlassTheme.swift */,
+				B20000210000000000000001 /* ObsidianGlassContainers.swift */,
+				B20000220000000000000001 /* ObsidianGlassControls.swift */,
+				B20000230000000000000001 /* LiquidGlassSliderPhysics.swift */,
+				B20000240000000000000001 /* LiquidGlassSliderArtwork.swift */,
 			);
 			path = DesignSystem;
 			sourceTree = "<group>";
@@ -431,7 +446,12 @@
 				A20000150000000000000001 /* PrismaticGlow.metal in Sources */,
 				A20000160000000000000001 /* LiquidGlassThumb.metal in Sources */,
 				A20000170000000000000001 /* LiquidGlassParameterSlider.swift in Sources */,
-				A20000180000000000000001 /* ObsidianGlassDesignSystem.swift in Sources */,
+				A20000190000000000000001 /* MetalShaderRegistry.swift in Sources */,
+				A20000200000000000000001 /* ObsidianGlassTheme.swift in Sources */,
+				A20000210000000000000001 /* ObsidianGlassContainers.swift in Sources */,
+				A20000220000000000000001 /* ObsidianGlassControls.swift in Sources */,
+				A20000230000000000000001 /* LiquidGlassSliderPhysics.swift in Sources */,
+				A20000240000000000000001 /* LiquidGlassSliderArtwork.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

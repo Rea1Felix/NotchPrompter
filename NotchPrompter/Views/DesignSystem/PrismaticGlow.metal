@@ -279,13 +279,100 @@ inline half4 evalSpectrum(float u, float phase, float time, float softness) {
     return half4(half3(rgb), half(intensity));
 }
 
+struct GlowContribution {
+    float3 rgb;
+    float alpha;
+};
+
+struct DockedBezelFade {
+    float under;
+    float over;
+    bool visible;
+};
+
+inline DockedBezelFade computeDockedBezelFade(bool isDocked, float2 p, float h) {
+    if (!isDocked) {
+        return DockedBezelFade{1.0, 1.0, true};
+    }
+    if (p.y < 0.0) {
+        return DockedBezelFade{0.0, 0.0, false};
+    }
+    float rawUnder = smoothstep(0.0, min(30.0, h * 0.40), p.y);
+    float under = rawUnder * rawUnder;
+    float over = smoothstep(1.5, min(22.0, h * 0.28), p.y);
+    return DockedBezelFade{under, over, true};
+}
+
+inline GlowContribution evalUnderFill(
+    ContourSample cs,
+    float phase,
+    float timeSeconds,
+    float scale,
+    float bezelUnder
+) {
+    float outMask = smoothstep(-0.5, 1.0, cs.d);
+    float boundaryFade = smoothstep(40.0, 11.0, cs.d);
+    float envelope = outMask * boundaryFade * bezelUnder;
+    if (envelope <= 0.0005) {
+        return GlowContribution{float3(0.0), 0.0};
+    }
+
+    float dOut = max(0.0, cs.d);
+    float g24 = exp(-(dOut * dOut) / (2.0 * 15.5 * 15.5));
+    float g9  = exp(-(dOut * dOut) / (2.0 * 5.2 * 5.2));
+
+    half4 spec24 = evalSpectrum(cs.u, phase, timeSeconds, 1.0);
+    half4 spec9  = evalSpectrum(cs.u, phase, timeSeconds, 0.55);
+
+    float a24 = min(1.0, float(spec24.a) * 0.17 * scale) * g24 * envelope;
+    float a9  = min(1.0, float(spec9.a) * 0.24 * scale) * g9 * envelope;
+
+    float3 c24 = float3(spec24.rgb) * a24;
+    float3 c9  = float3(spec9.rgb) * a9;
+    return GlowContribution{
+        c24 + c9 - c24 * c9,
+        clamp(a24 + a9 - a24 * a9, 0.0, 1.0)
+    };
+}
+
+inline GlowContribution evalOverFill(
+    ContourSample cs,
+    float phase,
+    float timeSeconds,
+    float scale,
+    float bezelOver
+) {
+    float boundaryFade = smoothstep(9.0, 1.5, cs.d);
+    float envelope = boundaryFade * bezelOver;
+    if (envelope <= 0.0005) {
+        return GlowContribution{float3(0.0), 0.0};
+    }
+
+    float g2 = exp(-(cs.d * cs.d) / (2.0 * 1.8 * 1.8));
+    float g0 = smoothstep(1.05, 0.18, abs(cs.d));
+
+    half4 spec2 = evalSpectrum(cs.u, phase, timeSeconds, 0.25);
+    half4 spec0 = evalSpectrum(cs.u, phase, timeSeconds, 0.0);
+
+    float a2 = min(1.0, float(spec2.a) * 0.28 * scale) * g2 * envelope;
+    float a0 = min(1.0, float(spec0.a) * 0.50 * scale) * g0 * envelope;
+
+    float3 c2 = float3(spec2.rgb) * a2;
+    float3 c0 = float3(spec0.rgb) * a0;
+    return GlowContribution{
+        c2 + c0 - c2 * c0,
+        clamp(a2 + a0 - a2 * a0, 0.0, 1.0)
+    };
+}
+
+/// Interleaved Gradient Noise (IGN) film dithering (±0.6 / 255.0) to eliminate dark halo banding.
+inline float3 applyGlowDither(float2 position, float3 rgb, float alpha) {
+    float ign = fract(52.9829189 * fract(dot(position, float2(0.06711056, 0.00583715))));
+    return clamp(rgb + float3((ign - 0.5) * (1.2 / 255.0)), 0.0, alpha);
+}
+
 /// Unified 4-layer optical prismatic border shader using exact analytical SDF,
 /// uniform arc-length perimeter parameterization, spatial Gaussian falloff, and IGN dithering.
-///
-/// - `cardRect`: `(originX, originY, width, height)` inside the view's local point coordinate space.
-/// - `radii`: `(dockedFlag, topShoulderRadius, bottomCornerRadius, floatingCornerRadius)`.
-/// - `params`: `(phase, scale, timeSeconds, mode)` where `mode == 0` is under-fill (24px + 9px)
-///   and `mode == 1` is over-fill (2px + 0px specular rim).
 inline half4 prismaticGlowImpl(
     float2 position,
     half4 currentColor,
@@ -309,86 +396,25 @@ inline half4 prismaticGlowImpl(
         return half4(0.0h);
     }
 
+    DockedBezelFade bezel = computeDockedBezelFade(isDocked, p, h);
+    if (!bezel.visible) {
+        return half4(0.0h);
+    }
+
     ContourSample cs = isDocked
         ? evaluateDockedContour(p, w, h, radii.y, radii.z)
         : evaluateFloatingContour(p, w, h, radii.w);
 
-    // Smooth top-bezel emergence when docked to MacBook notch (zero Voronoi discontinuity, no y=10pt cutoff)
-    float bezelFade = 1.0;
-    if (isDocked) {
-        if (p.y < 0.0) {
-            return half4(0.0h);
-        }
-        float fadeStart = isOverFill ? 1.5 : 0.0;
-        float fadeEnd   = isOverFill ? min(22.0, h * 0.28) : min(30.0, h * 0.40);
-        float rawFade   = smoothstep(fadeStart, fadeEnd, p.y);
-        bezelFade = isOverFill ? rawFade : (rawFade * rawFade);
-        if (bezelFade <= 0.0005) {
-            return half4(0.0h);
-        }
-    }
+    GlowContribution contrib = isOverFill
+        ? evalOverFill(cs, phase, timeSeconds, scale, bezel.over)
+        : evalUnderFill(cs, phase, timeSeconds, scale, bezel.under);
 
-    float3 accumRGB = float3(0.0);
-    float accumAlpha = 0.0;
-
-    if (!isOverFill) {
-        // Mode 0: Restrained atmospheric 24px + 9px mist strictly outside interior
-        float outMask = smoothstep(-0.5, 1.0, cs.d);
-        float boundaryFade = smoothstep(40.0, 11.0, cs.d);
-        float envelope = outMask * boundaryFade * bezelFade;
-
-        if (envelope <= 0.0005) {
-            return half4(0.0h);
-        }
-
-        float dOut = max(0.0, cs.d);
-        float g24 = exp(-(dOut * dOut) / (2.0 * 15.5 * 15.5));
-        float g9  = exp(-(dOut * dOut) / (2.0 * 5.2 * 5.2));
-
-        half4 spec24 = evalSpectrum(cs.u, phase, timeSeconds, 1.0);
-        half4 spec9  = evalSpectrum(cs.u, phase, timeSeconds, 0.55);
-
-        float a24 = min(1.0, float(spec24.a) * 0.17 * scale) * g24 * envelope;
-        float a9  = min(1.0, float(spec9.a) * 0.24 * scale) * g9 * envelope;
-
-        // Screen-blend 24px and 9px contributions smoothly
-        float3 c24 = float3(spec24.rgb) * a24;
-        float3 c9  = float3(spec9.rgb) * a9;
-        accumRGB = c24 + c9 - c24 * c9;
-        accumAlpha = clamp(a24 + a9 - a24 * a9, 0.0, 1.0);
-    } else {
-        // Mode 1: Refined over-fill 2px glass sheen + 0px crisp specular core
-        float boundaryFade = smoothstep(9.0, 1.5, cs.d);
-        float envelope = boundaryFade * bezelFade;
-
-        if (envelope <= 0.0005) {
-            return half4(0.0h);
-        }
-
-        float g2 = exp(-(cs.d * cs.d) / (2.0 * 1.8 * 1.8));
-        float g0 = smoothstep(1.05, 0.18, abs(cs.d));
-
-        half4 spec2 = evalSpectrum(cs.u, phase, timeSeconds, 0.25);
-        half4 spec0 = evalSpectrum(cs.u, phase, timeSeconds, 0.0);
-
-        float a2 = min(1.0, float(spec2.a) * 0.28 * scale) * g2 * envelope;
-        float a0 = min(1.0, float(spec0.a) * 0.50 * scale) * g0 * envelope;
-
-        float3 c2 = float3(spec2.rgb) * a2;
-        float3 c0 = float3(spec0.rgb) * a0;
-        accumRGB = c2 + c0 - c2 * c0;
-        accumAlpha = clamp(a2 + a0 - a2 * a0, 0.0, 1.0);
-    }
-
-    if (accumAlpha <= 0.0005) {
+    if (contrib.alpha <= 0.0005) {
         return half4(0.0h);
     }
 
-    // Interleaved Gradient Noise (IGN) film dithering (±0.6 / 255.0) to eliminate dark halo banding
-    float ign = fract(52.9829189 * fract(dot(position, float2(0.06711056, 0.00583715))));
-    accumRGB = clamp(accumRGB + float3((ign - 0.5) * (1.2 / 255.0)), 0.0, accumAlpha);
-
-    return half4(half3(accumRGB), half(accumAlpha));
+    float3 dithered = applyGlowDither(position, contrib.rgb, contrib.alpha);
+    return half4(half3(dithered), half(contrib.alpha));
 }
 
 } // namespace
@@ -425,8 +451,6 @@ inline half4 prismaticGlowImpl(
 
 /// Single-pass unified shader rendering Under-fill (24px+9px), Surface Fill + Sheen + Rim,
 /// and Over-fill (2px+0px) in one GPU pass with zero offscreen blend layers.
-/// - `fillInfo`: `(fillR, fillG, fillB, showTopSheenFlag)`
-/// - `params`: `(phase, scale, timeSeconds, isActiveFlag)`
 [[ stitchable ]] half4 prismaticGlowUnified(
     float2 position,
     half4 currentColor,
@@ -451,13 +475,11 @@ inline half4 prismaticGlowImpl(
         ? evaluateDockedContour(p, w, h, radii.y, radii.z)
         : evaluateFloatingContour(p, w, h, radii.w);
 
-    // Anti-aliased interior mask (1 inside shape, 0 outside)
     float insideMask = smoothstep(0.65, -0.65, cs.d);
     if (isDocked && p.y < 0.0) {
         insideMask = 0.0;
     }
 
-    // Surface fill + optional top soft sheen + resting 0.75pt contour rim
     float3 surfaceRGB = fillInfo.rgb;
     if (fillInfo.w > 0.5 && insideMask > 0.001) {
         float yFrac = clamp(p.y / h, 0.0, 1.0);
@@ -470,10 +492,7 @@ inline half4 prismaticGlowImpl(
         surfaceRGB += float3(sheen);
     }
 
-    float rimFade = 1.0;
-    if (isDocked) {
-        rimFade = (p.y < 0.0) ? 0.0 : smoothstep(0.0, 2.0, p.y);
-    }
+    float rimFade = isDocked ? ((p.y < 0.0) ? 0.0 : smoothstep(0.0, 2.0, p.y)) : 1.0;
     float rimStroke = smoothstep(0.90, 0.15, abs(cs.d)) * rimFade;
     float rimOpacity = isActive ? 0.10 : 0.14;
     surfaceRGB = clamp(surfaceRGB + float3(rimOpacity * rimStroke), 0.0, 1.0);
@@ -484,77 +503,26 @@ inline half4 prismaticGlowImpl(
         return half4(half3(premul), half(clamp(a, 0.0, 1.0)));
     }
 
-    // Smooth top-bezel emergence when docked to MacBook notch
-    float bezelUnder = 1.0;
-    float bezelOver = 1.0;
-    if (isDocked) {
-        if (p.y < 0.0) {
-            return half4(0.0h);
-        }
-        float rawUnder = smoothstep(0.0, min(30.0, h * 0.40), p.y);
-        bezelUnder = rawUnder * rawUnder;
-        bezelOver = smoothstep(1.5, min(22.0, h * 0.28), p.y);
+    DockedBezelFade bezel = computeDockedBezelFade(isDocked, p, h);
+    if (!bezel.visible) {
+        return half4(0.0h);
     }
 
-    // Mode 0: Restrained atmospheric 24px + 9px mist strictly outside interior
-    float3 underRGB = float3(0.0);
-    float underAlpha = 0.0;
-    float outMask = smoothstep(-0.5, 1.0, cs.d);
-    float underBoundary = smoothstep(40.0, 11.0, cs.d);
-    float envUnder = outMask * underBoundary * bezelUnder;
-    if (envUnder > 0.0005) {
-        float dOut = max(0.0, cs.d);
-        float g24 = exp(-(dOut * dOut) / (2.0 * 15.5 * 15.5));
-        float g9  = exp(-(dOut * dOut) / (2.0 * 5.2 * 5.2));
+    GlowContribution under = evalUnderFill(cs, phase, timeSeconds, scale, bezel.under);
+    GlowContribution over = evalOverFill(cs, phase, timeSeconds, scale, bezel.over);
 
-        half4 spec24 = evalSpectrum(cs.u, phase, timeSeconds, 1.0);
-        half4 spec9  = evalSpectrum(cs.u, phase, timeSeconds, 0.55);
+    float3 baseRGB = mix(under.rgb, surfaceRGB, insideMask);
+    float baseAlpha = mix(under.alpha, 1.0, insideMask);
 
-        float a24 = min(1.0, float(spec24.a) * 0.17 * scale) * g24 * envUnder;
-        float a9  = min(1.0, float(spec9.a) * 0.24 * scale) * g9 * envUnder;
-
-        float3 c24 = float3(spec24.rgb) * a24;
-        float3 c9  = float3(spec9.rgb) * a9;
-        underRGB = c24 + c9 - c24 * c9;
-        underAlpha = clamp(a24 + a9 - a24 * a9, 0.0, 1.0);
-    }
-
-    // Mode 1: Refined over-fill 2px + 0px crisp specular core
-    float3 overRGB = float3(0.0);
-    float overAlpha = 0.0;
-    float overBoundary = smoothstep(9.0, 1.5, cs.d);
-    float envOver = overBoundary * bezelOver;
-    if (envOver > 0.0005) {
-        float g2 = exp(-(cs.d * cs.d) / (2.0 * 1.8 * 1.8));
-        float g0 = smoothstep(1.05, 0.18, abs(cs.d));
-
-        half4 spec2 = evalSpectrum(cs.u, phase, timeSeconds, 0.25);
-        half4 spec0 = evalSpectrum(cs.u, phase, timeSeconds, 0.0);
-
-        float a2 = min(1.0, float(spec2.a) * 0.28 * scale) * g2 * envOver;
-        float a0 = min(1.0, float(spec0.a) * 0.50 * scale) * g0 * envOver;
-
-        float3 c2 = float3(spec2.rgb) * a2;
-        float3 c0 = float3(spec0.rgb) * a0;
-        overRGB = c2 + c0 - c2 * c0;
-        overAlpha = clamp(a2 + a0 - a2 * a0, 0.0, 1.0);
-    }
-
-    // Composite: over-fill screen-blended atop (interior fill over under-fill)
-    float3 baseRGB = mix(underRGB, surfaceRGB, insideMask);
-    float baseAlpha = mix(underAlpha, 1.0, insideMask);
-
-    float3 outRGB = baseRGB + overRGB - baseRGB * overRGB;
-    float outAlpha = clamp(baseAlpha + overAlpha - baseAlpha * overAlpha, 0.0, 1.0);
+    float3 outRGB = baseRGB + over.rgb - baseRGB * over.rgb;
+    float outAlpha = clamp(baseAlpha + over.alpha - baseAlpha * over.alpha, 0.0, 1.0);
 
     if (outAlpha <= 0.0005) {
         return half4(0.0h);
     }
 
-    // IGN film dithering on glowing outer halo (skip pure solid black interior)
     if (insideMask < 0.999) {
-        float ign = fract(52.9829189 * fract(dot(position, float2(0.06711056, 0.00583715))));
-        outRGB = clamp(outRGB + float3((ign - 0.5) * (1.2 / 255.0)), 0.0, outAlpha);
+        outRGB = applyGlowDither(position, outRGB, outAlpha);
     }
 
     return half4(half3(outRGB), half(outAlpha));

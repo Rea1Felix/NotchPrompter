@@ -17,6 +17,6 @@
 ## Wave Execution History
 - **Wave 0 (Setup)**: Initialized Git baseline (`d0f6993`), isolated worktree `refactor/arch-governance`, and created Architecture Map, ADR log, Task Pool, and Progress tracker.
 - **Wave 1 (Core SSOT & Matcher Decomposition)**: Completed & verified (`47/47` tests pass, Debug/Release 0 warnings, `TeleprompterMatcher.swift` 1,114→478 LOC, `NotchPlacementCalculator.swift` 326→229 LOC, deleted legacy `GlowIntensityPreset`/`NotchPlacementResult`/`defaultPanelFrame`/`resizedFrameKeepingTopAnchor`, live Release idle CPU `0.0%–0.1%`).
-- **Wave 2 (Design System & Metal SSOT)**: In progress
-- **Wave 3**: Pending
+- **Wave 2 (Design System & Metal SSOT)**: Completed & verified (`MetalShaderRegistry` SSOT, `NotchFusedShape` 332→162 LOC, `PrismaticGlowBorder` 832→564 LOC, `PrismaticGlow.metal` deduplicated, `ObsidianGlassDesignSystem` & `LiquidGlassParameterSlider` split into cohesive <=576 LOC files, deleted `SpectralLightMap`/`ObsidianGlassStatusPill`/`sampleContour`/`makeSlashedZeroMonospaceFont`, 47/47 tests, 2x Retina parity, `0.0%` idle CPU).
+- **Wave 3 (Coordinator, Speech & MainWindow)**: In progress
 - **Wave 4**: Pending

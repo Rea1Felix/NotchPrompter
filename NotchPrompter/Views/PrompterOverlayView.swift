@@ -34,7 +34,7 @@ public struct PrompterOverlayView: View {
             shape: NotchFusedShape(docked: isDocked),
             fillColor: .black,
             glowIntensity: effectiveGlow,
-            speed: hasLiveMotion ? SpectralLightMap.defaultSpeed : 0.0,
+            speed: hasLiveMotion ? PrismaticGlowTiming.defaultSpeed : 0.0,
             isActive: isGlowActive,
             audioBoost: hasLiveMotion ? Double(coordinator.audioLevel) * 0.25 : 0.0,
             pulseTrigger: coordinator.sentencePulseCounter,
