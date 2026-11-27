@@ -13,6 +13,9 @@ import SwiftUI
 public struct ObsidianGlassSegmentedControl<SelectionValue: Hashable & Identifiable>: View {
     @Binding private var selection: SelectionValue
     private let options: [SelectionValue]
+    private let isCompact: Bool
+    private let isOptionDisabled: ((SelectionValue) -> Bool)?
+    private let helpForOption: ((SelectionValue) -> String?)?
     private let titleForOption: (SelectionValue) -> String
 
     @Namespace private var glassThumbNamespace
@@ -22,23 +25,30 @@ public struct ObsidianGlassSegmentedControl<SelectionValue: Hashable & Identifia
     public init(
         selection: Binding<SelectionValue>,
         options: [SelectionValue],
+        isCompact: Bool = false,
+        isOptionDisabled: ((SelectionValue) -> Bool)? = nil,
+        helpForOption: ((SelectionValue) -> String?)? = nil,
         titleForOption: @escaping (SelectionValue) -> String
     ) {
         self._selection = selection
         self.options = options
+        self.isCompact = isCompact
+        self.isOptionDisabled = isOptionDisabled
+        self.helpForOption = helpForOption
         self.titleForOption = titleForOption
     }
 
     public var body: some View {
         let trackShape = Capsule(style: .continuous)
 
-        HStack(spacing: 3) {
+        HStack(spacing: isCompact ? 2 : 3) {
             ForEach(options) { option in
                 let isSelected = (option == selection)
-                let isHovered = (hoveredID == option.id)
+                let disabled = isOptionDisabled?(option) ?? false
+                let isHovered = !disabled && (hoveredID == option.id)
 
-                Button {
-                    guard option != selection else { return }
+                let segmentButton = Button {
+                    guard !disabled, option != selection else { return }
                     if reduceMotion {
                         selection = option
                     } else {
@@ -48,22 +58,24 @@ public struct ObsidianGlassSegmentedControl<SelectionValue: Hashable & Identifia
                     }
                 } label: {
                     Text(titleForOption(option))
-                        .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
+                        .font(.system(size: isCompact ? 11.0 : 11.5, weight: isSelected ? .semibold : .medium))
                         .foregroundStyle(
-                            isSelected
-                                ? ObsidianGlassPalette.emissiveIce
-                                : ObsidianGlassPalette.emissiveSilver.opacity(isHovered ? 0.90 : 0.62)
+                            disabled
+                                ? ObsidianGlassPalette.emissiveSilver.opacity(0.28)
+                                : (isSelected
+                                    ? ObsidianGlassPalette.emissiveIce
+                                    : ObsidianGlassPalette.emissiveSilver.opacity(isHovered ? 0.90 : 0.62))
                         )
                         .lineLimit(1)
-                        .padding(.horizontal, 11)
-                        .padding(.vertical, 5)
+                        .padding(.horizontal, isCompact ? 9 : 11)
+                        .padding(.vertical, isCompact ? 3.5 : 5)
                         .background {
                             if isSelected {
                                 LiquidGlassCapBackground(
-                                    cornerRadius: 12,
+                                    cornerRadius: isCompact ? 10 : 12,
                                     tone: .satinSlate,
                                     isHovered: isHovered,
-                                    isDisabled: false
+                                    isDisabled: disabled
                                 )
                                 .equatable()
                                 .matchedGeometryEffect(id: "obsidianSegmentThumb", in: glassThumbNamespace)
@@ -71,14 +83,21 @@ public struct ObsidianGlassSegmentedControl<SelectionValue: Hashable & Identifia
                         }
                         .contentShape(Capsule(style: .continuous))
                 }
-                .buttonStyle(ObsidianSquishButtonStyle(isDisabled: false, reduceMotion: reduceMotion, squishX: 1.022, squishY: 0.975))
+                .buttonStyle(ObsidianSquishButtonStyle(isDisabled: disabled, reduceMotion: reduceMotion, squishX: 1.022, squishY: 0.975))
+                .disabled(disabled)
                 .onHover { hovering in
-                    hoveredID = hovering ? option.id : (hoveredID == option.id ? nil : hoveredID)
+                    hoveredID = (hovering && !disabled) ? option.id : (hoveredID == option.id ? nil : hoveredID)
                 }
                 .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+
+                if let help = helpForOption?(option), !help.isEmpty {
+                    segmentButton.help(help)
+                } else {
+                    segmentButton
+                }
             }
         }
-        .padding(3)
+        .padding(isCompact ? 2.5 : 3)
         .background {
             ZStack {
                 trackShape
@@ -147,7 +166,8 @@ public struct ObsidianGlassButton: View {
     }
 
     public var body: some View {
-        let radius: CGFloat = isCompact ? 9.5 : 11.5
+        let radius: CGFloat = isCompact ? 9.5 : ObsidianGlassMetrics.dockButtonCornerRadius
+        let buttonHeight: CGFloat = isCompact ? ObsidianGlassMetrics.compactButtonHeight : ObsidianGlassMetrics.dockButtonHeight
 
         Button(action: action) {
             HStack(spacing: isCompact ? 5 : 6) {
@@ -161,7 +181,7 @@ public struct ObsidianGlassButton: View {
             }
             .foregroundStyle(foregroundColor)
             .padding(.horizontal, isCompact ? 11 : 14)
-            .padding(.vertical, isCompact ? 5.5 : 7.5)
+            .frame(height: buttonHeight)
             .background {
                 buttonBackground(cornerRadius: radius)
             }
@@ -492,5 +512,99 @@ public struct ObsidianGlassMenuChrome<LabelContent: View>: View {
             .onHover { hovering in
                 isHovered = hovering
             }
+    }
+}
+
+// MARK: - Machined Obsidian Hardware Switch
+
+public struct ObsidianGlassSwitch: View {
+    @Binding private var isOn: Bool
+    private let isDisabled: Bool
+    private let accessibilityLabelText: String?
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovered = false
+
+    public init(
+        isOn: Binding<Bool>,
+        isDisabled: Bool = false,
+        accessibilityLabel: String? = nil
+    ) {
+        self._isOn = isOn
+        self.isDisabled = isDisabled
+        self.accessibilityLabelText = accessibilityLabel
+    }
+
+    public var body: some View {
+        let trackShape = Capsule(style: .continuous)
+        let toggleAction = Button {
+            guard !isDisabled else { return }
+            if reduceMotion {
+                isOn.toggle()
+            } else {
+                withAnimation(.spring(response: 0.24, dampingFraction: 0.80)) {
+                    isOn.toggle()
+                }
+            }
+        } label: {
+            ZStack {
+                trackShape
+                    .fill(
+                        isOn
+                            ? LinearGradient(
+                                stops: [
+                                    .init(color: ObsidianGlassPalette.backlightLow, location: 0.0),
+                                    .init(color: ObsidianGlassPalette.backlitMid, location: 0.55),
+                                    .init(color: ObsidianGlassPalette.backlitTop, location: 1.0)
+                                ],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                            : LinearGradient(
+                                stops: [
+                                    .init(color: ObsidianGlassPalette.recessedTop, location: 0.0),
+                                    .init(color: ObsidianGlassPalette.recessedBottom, location: 1.0)
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                    )
+                    .overlay(
+                        trackShape
+                            .strokeBorder(
+                                isOn
+                                    ? ObsidianGlassPalette.emissiveSilver.opacity(isDisabled ? 0.20 : 0.44)
+                                    : ObsidianGlassPalette.topSpecularHairline.opacity(isHovered && !isDisabled ? 0.72 : 0.45),
+                                lineWidth: 0.9
+                            )
+                    )
+
+                LiquidGlassCapBackground(
+                    cornerRadius: 9,
+                    tone: isOn ? .coolBacklit : .satinSlate,
+                    isHovered: isHovered,
+                    isDisabled: isDisabled
+                )
+                .equatable()
+                .frame(width: 18, height: 18)
+                .offset(x: isOn ? 9 : -9)
+            }
+            .frame(width: 40, height: 22)
+            .contentShape(trackShape)
+        }
+        .buttonStyle(ObsidianSquishButtonStyle(isDisabled: isDisabled, reduceMotion: reduceMotion, squishX: 1.04, squishY: 0.94))
+        .disabled(isDisabled)
+        .onHover { hovering in
+            isHovered = hovering
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityValue(isOn ? "開啟" : "關閉")
+        .accessibilityAddTraits(.isButton)
+
+        if let accessibilityLabelText, !accessibilityLabelText.isEmpty {
+            toggleAction.accessibilityLabel(accessibilityLabelText)
+        } else {
+            toggleAction
+        }
     }
 }

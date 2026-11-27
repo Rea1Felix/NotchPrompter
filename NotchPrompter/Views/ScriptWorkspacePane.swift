@@ -25,7 +25,7 @@ struct ScriptWorkspacePane: View {
     @State private var isDropTargeted = false
 
     var body: some View {
-        ObsidianGlassCard(cornerRadius: 16, padding: 13) {
+        ObsidianGlassCard(cornerRadius: 16, padding: 12) {
             VStack(alignment: .leading, spacing: 10) {
                 toolbarRow
 
@@ -45,10 +45,11 @@ struct ScriptWorkspacePane: View {
     }
 
     private var toolbarRow: some View {
-        HStack(spacing: 6) {
+        HStack(alignment: .center, spacing: 6) {
             ObsidianGlassSegmentedControl(
                 selection: $coordinator.selectedLanguage,
-                options: [.traditionalChineseTW, .englishUS]
+                options: [.traditionalChineseTW, .englishUS],
+                isCompact: true
             ) { language in
                 language == .traditionalChineseTW ? "繁體中文" : "English"
             }
@@ -56,7 +57,8 @@ struct ScriptWorkspacePane: View {
 
             ObsidianGlassSegmentedControl(
                 selection: $scriptPaneMode,
-                options: ScriptPaneMode.allCases
+                options: ScriptPaneMode.allCases,
+                isCompact: true
             ) { $0.title }
             .fixedSize()
 

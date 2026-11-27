@@ -205,7 +205,7 @@ enum ParameterBackdropRenderer {
         let glowDisabled = (kind == .glowIntensity && v <= 0.005)
 
         if kind == .panelWidth {
-            let axisEnd = min(trackRect.width - 12.0, snapshot.thumbCenterX + 6.0)
+            let axisEnd = min(trackRect.width - 10.0, snapshot.thumbCenterX + 5.0)
             let lineRect = CGRect(
                 x: trackRect.minX + spec.slotStartX,
                 y: centerY - 0.5,
@@ -234,22 +234,22 @@ enum ParameterBackdropRenderer {
 
             switch kind {
             case .fontSize:
-                let tickH = (6.0 + 13.0 * slotRatio) * (0.85 + 0.15 * energy) + 1.8 * motion
-                let tickW: CGFloat = (i % 5 == 0) ? 2.6 : 2.0
+                let tickH = (4.2 + 8.6 * slotRatio) * (0.85 + 0.15 * energy) + 1.2 * motion
+                let tickW: CGFloat = (i % 5 == 0) ? 2.2 : 1.7
                 let tickRect = CGRect(x: bx - tickW * 0.5, y: centerY - tickH * 0.5, width: tickW, height: tickH)
                 if motion > 0.05 || energy > 0.45 {
-                    drawSlotBloom(in: &innerCtx, rect: tickRect.insetBy(dx: -2.0, dy: -2.5), blurRadius: 3.2, color: Color(.sRGB, red: 0.76, green: 0.82, blue: 0.92, opacity: energy * (0.18 + 0.28 * motion)))
+                    drawSlotBloom(in: &innerCtx, rect: tickRect.insetBy(dx: -1.6, dy: -1.8), blurRadius: 2.5, color: Color(.sRGB, red: 0.76, green: 0.82, blue: 0.92, opacity: energy * (0.18 + 0.28 * motion)))
                 }
                 let tone = 0.66 + 0.30 * slotRatio * energy + 0.08 * motion
                 innerCtx.fill(Path(roundedRect: tickRect, cornerRadius: tickW * 0.5, style: .continuous), with: .color(Color(.sRGB, red: tone, green: tone + 0.02, blue: min(1.0, tone + 0.05), opacity: 0.85 + 0.15 * energy)))
 
             case .primaryTextWidth:
                 let isBoundary = (i % 3 == 0)
-                let barH = (isBoundary ? 14.5 : 8.0) * (0.84 + 0.16 * energy) + 1.8 * motion
-                let barW: CGFloat = isBoundary ? 2.4 : 1.7
+                let barH = (isBoundary ? 11.2 : 6.2) * (0.84 + 0.16 * energy) + 1.2 * motion
+                let barW: CGFloat = isBoundary ? 2.1 : 1.5
                 let barRect = CGRect(x: bx - barW * 0.5, y: centerY - barH * 0.5, width: barW, height: barH)
                 if isBoundary || motion > 0.06 {
-                    drawSlotBloom(in: &innerCtx, rect: barRect.insetBy(dx: -2.0, dy: -2.2), blurRadius: 3.0, color: Color(.sRGB, red: 0.44, green: 0.82, blue: 0.96, opacity: energy * (0.20 + 0.32 * motion)))
+                    drawSlotBloom(in: &innerCtx, rect: barRect.insetBy(dx: -1.6, dy: -1.8), blurRadius: 2.5, color: Color(.sRGB, red: 0.44, green: 0.82, blue: 0.96, opacity: energy * (0.20 + 0.32 * motion)))
                 }
                 let barColor = isBoundary
                     ? Color(.sRGB, red: 0.84, green: 0.95, blue: 1.0, opacity: 0.94)
@@ -258,11 +258,11 @@ enum ParameterBackdropRenderer {
 
             case .panelWidth:
                 let isMajor = (i % 4 == 0)
-                let tickH = (isMajor ? 16.5 : 9.5) * (0.82 + 0.18 * energy) + 2.0 * motion
-                let tickW: CGFloat = isMajor ? 2.6 : 1.8
+                let tickH = (isMajor ? 12.2 : 7.0) * (0.82 + 0.18 * energy) + 1.3 * motion
+                let tickW: CGFloat = isMajor ? 2.2 : 1.5
                 let tickRect = CGRect(x: bx - tickW * 0.5, y: centerY - tickH * 0.5, width: tickW, height: tickH)
                 if isMajor || motion > 0.06 {
-                    drawSlotBloom(in: &innerCtx, rect: tickRect.insetBy(dx: -2.0, dy: -2.5), blurRadius: 3.4, color: Color(.sRGB, red: 0.46, green: 0.72, blue: 0.98, opacity: energy * (0.20 + 0.34 * motion)))
+                    drawSlotBloom(in: &innerCtx, rect: tickRect.insetBy(dx: -1.6, dy: -1.8), blurRadius: 2.5, color: Color(.sRGB, red: 0.46, green: 0.72, blue: 0.98, opacity: energy * (0.20 + 0.34 * motion)))
                 }
                 let color = isMajor
                     ? Color(.sRGB, red: 0.86, green: 0.93, blue: 1.0, opacity: 0.95)
@@ -270,28 +270,28 @@ enum ParameterBackdropRenderer {
                 innerCtx.fill(Path(roundedRect: tickRect, cornerRadius: tickW * 0.5, style: .continuous), with: .color(color))
 
             case .panelHeight:
-                let expansion = 4.5 + 11.5 * v + 1.8 * motion
-                let bracketW: CGFloat = 5.4
-                let bracketH: CGFloat = 2.1
+                let expansion = 3.2 + 8.2 * v + 1.2 * motion
+                let bracketW: CGFloat = 4.6
+                let bracketH: CGFloat = 1.7
                 let topRect = CGRect(x: bx - bracketW * 0.5, y: centerY - expansion * 0.5 - bracketH * 0.5, width: bracketW, height: bracketH)
                 let botRect = CGRect(x: bx - bracketW * 0.5, y: centerY + expansion * 0.5 - bracketH * 0.5, width: bracketW, height: bracketH)
-                let stemRect = CGRect(x: bx - 0.6, y: centerY - expansion * 0.5, width: 1.2, height: expansion)
+                let stemRect = CGRect(x: bx - 0.55, y: centerY - expansion * 0.5, width: 1.1, height: expansion)
                 if motion > 0.05 || energy > 0.5 {
-                    drawSlotBloom(in: &innerCtx, rect: CGRect(x: bx - 4.0, y: topRect.minY - 2.0, width: 8.0, height: expansion + 4.0 + bracketH), blurRadius: 3.2, cornerRadius: 3.0, color: Color(.sRGB, red: 0.54, green: 0.74, blue: 0.98, opacity: energy * (0.16 + 0.30 * motion)))
+                    drawSlotBloom(in: &innerCtx, rect: CGRect(x: bx - 3.2, y: topRect.minY - 1.5, width: 6.4, height: expansion + 3.0 + bracketH), blurRadius: 2.5, cornerRadius: 2.5, color: Color(.sRGB, red: 0.54, green: 0.74, blue: 0.98, opacity: energy * (0.16 + 0.30 * motion)))
                 }
                 innerCtx.fill(Path(stemRect), with: .color(Color(.sRGB, red: 0.54, green: 0.66, blue: 0.80, opacity: 0.42 * energy)))
                 let capColor = Color(.sRGB, red: 0.82 + 0.14 * motion, green: 0.89 + 0.08 * motion, blue: 0.98, opacity: 0.78 + 0.22 * energy)
-                innerCtx.fill(Path(roundedRect: topRect, cornerRadius: 1.0, style: .continuous), with: .color(capColor))
-                innerCtx.fill(Path(roundedRect: botRect, cornerRadius: 1.0, style: .continuous), with: .color(capColor))
+                innerCtx.fill(Path(roundedRect: topRect, cornerRadius: 0.85, style: .continuous), with: .color(capColor))
+                innerCtx.fill(Path(roundedRect: botRect, cornerRadius: 0.85, style: .continuous), with: .color(capColor))
 
             case .glowIntensity:
-                let tickH = (5.0 + 10.5 * v) * (0.78 + 0.22 * energy) + 2.2 * motion
-                let tickW: CGFloat = 2.6
+                let tickH = (3.8 + 7.8 * v) * (0.78 + 0.22 * energy) + 1.4 * motion
+                let tickW: CGFloat = 2.2
                 let tickRect = CGRect(x: bx - tickW * 0.5, y: centerY - tickH * 0.5, width: tickW, height: tickH)
                 let prismCol = prismSpectrumColor(at: slotRatio)
                 let intensityFactor = min(1.0, (0.28 + 0.72 * v) * energy)
                 if v > 0.08 {
-                    drawSlotBloom(in: &innerCtx, rect: tickRect.insetBy(dx: -2.2, dy: -2.6), blurRadius: 3.6 + 2.0 * v, color: Color(.sRGB, red: prismCol.r, green: prismCol.g, blue: prismCol.b, opacity: intensityFactor * (0.28 + 0.34 * motion)))
+                    drawSlotBloom(in: &innerCtx, rect: tickRect.insetBy(dx: -1.7, dy: -1.8), blurRadius: 2.5 + 1.4 * v, color: Color(.sRGB, red: prismCol.r, green: prismCol.g, blue: prismCol.b, opacity: intensityFactor * (0.28 + 0.34 * motion)))
                 }
                 let lift = 0.18 * v + 0.22 * motion
                 innerCtx.fill(
@@ -318,8 +318,8 @@ enum ParameterBackdropRenderer {
     }
 
     private static func drawDormantDot(in innerCtx: inout GraphicsContext, bx: Double, centerY: CGFloat, dimmed: Bool) {
-        let dotW: CGFloat = 2.8
-        let dotH: CGFloat = 4.6
+        let dotW: CGFloat = 2.3
+        let dotH: CGFloat = 3.6
         let dotRect = CGRect(x: bx - dotW * 0.5, y: centerY - dotH * 0.5, width: dotW, height: dotH)
         let dotPath = Path(roundedRect: dotRect, cornerRadius: dotW * 0.5, style: .continuous)
         let dotGrad = Gradient(stops: [
@@ -354,23 +354,23 @@ private struct PrimaryColumnWidthPath: Shape {
     func path(in rect: CGRect) -> Path {
         var p = Path()
         let midY = rect.midY
-        let leftMargin = rect.minX + 1.0
-        let rightMargin = rect.maxX - 1.0
-        p.move(to: CGPoint(x: leftMargin, y: rect.minY + 1.0))
-        p.addLine(to: CGPoint(x: leftMargin, y: rect.maxY - 1.0))
-        p.move(to: CGPoint(x: rightMargin, y: rect.minY + 1.0))
-        p.addLine(to: CGPoint(x: rightMargin, y: rect.maxY - 1.0))
+        let leftMargin = rect.minX + 0.8
+        let rightMargin = rect.maxX - 0.8
+        p.move(to: CGPoint(x: leftMargin, y: rect.minY + 0.8))
+        p.addLine(to: CGPoint(x: leftMargin, y: rect.maxY - 0.8))
+        p.move(to: CGPoint(x: rightMargin, y: rect.minY + 0.8))
+        p.addLine(to: CGPoint(x: rightMargin, y: rect.maxY - 0.8))
 
-        let arrowLeft = leftMargin + 3.0
-        let arrowRight = rightMargin - 3.0
-        p.move(to: CGPoint(x: arrowLeft + 0.4, y: midY))
-        p.addLine(to: CGPoint(x: arrowRight - 0.4, y: midY))
-        p.move(to: CGPoint(x: arrowLeft + 2.4, y: midY - 2.4))
+        let arrowLeft = leftMargin + 2.4
+        let arrowRight = rightMargin - 2.4
+        p.move(to: CGPoint(x: arrowLeft + 0.3, y: midY))
+        p.addLine(to: CGPoint(x: arrowRight - 0.3, y: midY))
+        p.move(to: CGPoint(x: arrowLeft + 1.9, y: midY - 1.9))
         p.addLine(to: CGPoint(x: arrowLeft, y: midY))
-        p.addLine(to: CGPoint(x: arrowLeft + 2.4, y: midY + 2.4))
-        p.move(to: CGPoint(x: arrowRight - 2.4, y: midY - 2.4))
+        p.addLine(to: CGPoint(x: arrowLeft + 1.9, y: midY + 1.9))
+        p.move(to: CGPoint(x: arrowRight - 1.9, y: midY - 1.9))
         p.addLine(to: CGPoint(x: arrowRight, y: midY))
-        p.addLine(to: CGPoint(x: arrowRight - 2.4, y: midY + 2.4))
+        p.addLine(to: CGPoint(x: arrowRight - 1.9, y: midY + 1.9))
         return p
     }
 }
@@ -379,12 +379,12 @@ private struct HorizontalExpandArrowPath: Shape {
     func path(in rect: CGRect) -> Path {
         var p = Path()
         let midY = rect.midY
-        let left = rect.minX + 1.5
-        let right = rect.maxX - 1.5
-        let headW = min(3.4, rect.width * 0.26)
-        let headH = min(3.2, rect.height * 0.36)
-        p.move(to: CGPoint(x: left + 0.5, y: midY))
-        p.addLine(to: CGPoint(x: right - 0.5, y: midY))
+        let left = rect.minX + 1.2
+        let right = rect.maxX - 1.2
+        let headW = min(2.8, rect.width * 0.25)
+        let headH = min(2.7, rect.height * 0.36)
+        p.move(to: CGPoint(x: left + 0.4, y: midY))
+        p.addLine(to: CGPoint(x: right - 0.4, y: midY))
         p.move(to: CGPoint(x: left + headW, y: midY - headH))
         p.addLine(to: CGPoint(x: left, y: midY))
         p.addLine(to: CGPoint(x: left + headW, y: midY + headH))
@@ -399,12 +399,12 @@ private struct VerticalExpandArrowPath: Shape {
     func path(in rect: CGRect) -> Path {
         var p = Path()
         let midX = rect.midX
-        let top = rect.minY + 1.5
-        let bot = rect.maxY - 1.5
-        let headW = min(3.2, rect.width * 0.36)
-        let headH = min(3.4, rect.height * 0.26)
-        p.move(to: CGPoint(x: midX, y: top + 0.5))
-        p.addLine(to: CGPoint(x: midX, y: bot - 0.5))
+        let top = rect.minY + 1.2
+        let bot = rect.maxY - 1.2
+        let headW = min(2.7, rect.width * 0.36)
+        let headH = min(2.8, rect.height * 0.25)
+        p.move(to: CGPoint(x: midX, y: top + 0.4))
+        p.addLine(to: CGPoint(x: midX, y: bot - 0.4))
         p.move(to: CGPoint(x: midX - headW, y: top + headH))
         p.addLine(to: CGPoint(x: midX, y: top))
         p.addLine(to: CGPoint(x: midX + headW, y: top + headH))
@@ -448,52 +448,52 @@ struct ThumbParameterIcon: View {
         switch kind {
         case .fontSize:
             Text("Aa")
-                .font(.system(size: 11.0, weight: .bold, design: .rounded))
+                .font(.system(size: 9.5, weight: .bold, design: .rounded))
                 .foregroundStyle(Color.white.opacity(0.96))
-                .frame(width: 20, height: 16)
+                .frame(width: 16, height: 14)
 
         case .primaryTextWidth:
             PrimaryColumnWidthPath()
-                .stroke(Color.white.opacity(0.96), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
-                .frame(width: 16, height: 10.5)
+                .stroke(Color.white.opacity(0.96), style: StrokeStyle(lineWidth: 1.35, lineCap: .round, lineJoin: .round))
+                .frame(width: 13.5, height: 9.0)
 
         case .panelWidth:
             HorizontalExpandArrowPath()
-                .stroke(Color.white.opacity(0.96), style: StrokeStyle(lineWidth: 1.65, lineCap: .round, lineJoin: .round))
-                .frame(width: 15, height: 10)
+                .stroke(Color.white.opacity(0.96), style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
+                .frame(width: 12.5, height: 8.5)
 
         case .panelHeight:
             VerticalExpandArrowPath()
-                .stroke(Color.white.opacity(0.96), style: StrokeStyle(lineWidth: 1.65, lineCap: .round, lineJoin: .round))
-                .frame(width: 10, height: 15)
+                .stroke(Color.white.opacity(0.96), style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
+                .frame(width: 8.5, height: 12.5)
 
         case .glowIntensity:
             ZStack {
                 switch sparkleTier {
                 case .off:
                     Circle()
-                        .strokeBorder(Color.white.opacity(0.54), lineWidth: 1.35)
-                        .frame(width: 10, height: 10)
+                        .strokeBorder(Color.white.opacity(0.54), lineWidth: 1.2)
+                        .frame(width: 8.4, height: 8.4)
                     Path { p in
-                        p.move(to: CGPoint(x: 2.8, y: 12.2))
-                        p.addLine(to: CGPoint(x: 12.2, y: 2.8))
+                        p.move(to: CGPoint(x: 2.2, y: 10.3))
+                        p.addLine(to: CGPoint(x: 10.3, y: 2.2))
                     }
-                    .stroke(Color.white.opacity(0.84), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+                    .stroke(Color.white.opacity(0.84), style: StrokeStyle(lineWidth: 1.3, lineCap: .round))
 
                 case .subtle:
-                    SparkleStarShape(center: CGPoint(x: 7.5, y: 7.5), radius: 5.2, innerRatio: 0.25)
+                    SparkleStarShape(center: CGPoint(x: 6.25, y: 6.25), radius: 4.3, innerRatio: 0.25)
                         .fill(Color.white.opacity(0.94))
 
                 case .radiant:
-                    SparkleStarShape(center: CGPoint(x: 6.3, y: 8.2), radius: 5.0, innerRatio: 0.24)
+                    SparkleStarShape(center: CGPoint(x: 5.2, y: 6.8), radius: 4.1, innerRatio: 0.24)
                         .fill(Color.white)
-                    SparkleStarShape(center: CGPoint(x: 12.0, y: 3.8), radius: 2.4, innerRatio: 0.28)
+                    SparkleStarShape(center: CGPoint(x: 10.0, y: 3.2), radius: 2.0, innerRatio: 0.28)
                         .fill(Color(red: 0.90, green: 0.87, blue: 1.0))
-                    SparkleStarShape(center: CGPoint(x: 12.3, y: 11.4), radius: 1.6, innerRatio: 0.30)
+                    SparkleStarShape(center: CGPoint(x: 10.2, y: 9.5), radius: 1.35, innerRatio: 0.30)
                         .fill(Color(red: 0.78, green: 0.93, blue: 1.0))
                 }
             }
-            .frame(width: 15, height: 15)
+            .frame(width: 12.5, height: 12.5)
         }
     }
 }
@@ -507,9 +507,9 @@ struct PureSwiftUILiquidGlassThumb: View {
 
     var body: some View {
         let outerR = min(thumbW, thumbH) * 0.38
-        let inset: CGFloat = 9.0
-        let innerW = max(12.0, thumbW - inset)
-        let innerH = max(12.0, thumbH - inset)
+        let inset: CGFloat = 6.5
+        let innerW = max(9.0, thumbW - inset)
+        let innerH = max(9.0, thumbH - inset)
         let innerR = min(innerW, innerH) * 0.36
 
         ZStack {
@@ -542,18 +542,18 @@ struct PureSwiftUILiquidGlassThumb: View {
                                 ],
                                 center: .center
                             ),
-                            lineWidth: 2.0
+                            lineWidth: 1.55
                         )
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: outerR, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.40), lineWidth: 0.75)
+                        .strokeBorder(Color.white.opacity(0.40), lineWidth: 0.65)
                 )
-                .shadow(color: Color.black.opacity(0.55), radius: 5.0, x: 0.0, y: 2.5)
+                .shadow(color: Color.black.opacity(0.52), radius: 3.5, x: 0.0, y: 1.8)
 
-            RoundedRectangle(cornerRadius: innerR + 1.0, style: .continuous)
+            RoundedRectangle(cornerRadius: innerR + 0.75, style: .continuous)
                 .fill(ObsidianGlassPalette.srgbHex(0x131518))
-                .frame(width: innerW + 2.5, height: innerH + 2.5)
+                .frame(width: innerW + 1.8, height: innerH + 1.8)
 
             RoundedRectangle(cornerRadius: innerR, style: .continuous)
                 .fill(

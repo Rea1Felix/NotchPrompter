@@ -87,7 +87,7 @@ public struct MainWindowView: View {
         let canResetProgress = !coordinator.sentences.isEmpty
             && (coordinator.currentIndex > 0 || coordinator.isCompleted)
 
-        return ObsidianGlassCard(cornerRadius: 16, padding: 11) {
+        return ObsidianGlassCard(cornerRadius: 16, padding: 10) {
             HStack(spacing: 14) {
                 HStack(spacing: 8) {
                     Circle()
@@ -102,7 +102,7 @@ public struct MainWindowView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                HStack(spacing: 9) {
+                HStack(spacing: 8) {
                     ObsidianGlassButton(
                         "重置進度",
                         systemImage: "arrow.counterclockwise",
@@ -132,7 +132,6 @@ public struct MainWindowView: View {
                                 await coordinator.startVoicePrompter()
                             }
                         }
-                        .padding(.leading, 3)
                     } else {
                         ObsidianGlassButton(
                             coordinator.isOverlayVisible ? "隱藏" : "顯示",
@@ -161,7 +160,6 @@ public struct MainWindowView: View {
                                 coordinator.resumeVoiceFollow()
                             }
                         }
-                        .padding(.leading, 3)
                     }
                 }
             }

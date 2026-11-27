@@ -21,21 +21,23 @@ public enum LiquidGlassSliderKind: Equatable, Sendable {
 // MARK: - Responsive Geometry & Physics Spec
 
 struct SliderSpec: Sendable {
+    static let defaultLayoutHeight: CGFloat = 30.0
+
     let totalWidth: CGFloat
-    let trackHeight: CGFloat = 32.0
-    let trackRadius: CGFloat = 16.0
+    let trackHeight: CGFloat = 23.0
+    let trackRadius: CGFloat = 11.5
     let effectPadX: CGFloat = 20.0
-    let effectPadY: CGFloat = 12.0
-    let layoutHeight: CGFloat = 42.0
+    let effectPadY: CGFloat = 10.0
+    let layoutHeight: CGFloat = SliderSpec.defaultLayoutHeight
     let maxSampleOffset = CGSize(width: 24.0, height: 24.0)
 
-    let thumbRestSize: Double = 30.0
-    let thumbPressW: Double = 31.88
-    let thumbPressH: Double = 28.50
-    let velocityBaseW: Double = 31.82
-    let velocityBaseH: Double = 28.47
-    let maxThumbW: Double = 42.75
-    let minThumbH: Double = 24.38
+    let thumbRestSize: Double = 22.0
+    let thumbPressW: Double = 23.6
+    let thumbPressH: Double = 20.8
+    let velocityBaseW: Double = 23.5
+    let velocityBaseH: Double = 20.8
+    let maxThumbW: Double = 32.0
+    let minThumbH: Double = 18.0
     let speedNormDenom: Double = 650.0
 
     let followRate: Double = 21.0
@@ -47,7 +49,7 @@ struct SliderSpec: Sendable {
     let tooltipEnterDuration: Double = 0.183
     let tooltipLingerDuration: Double = 0.700
     let tooltipExitDuration: Double = 0.200
-    let tooltipTravelY: Double = 8.0
+    let tooltipTravelY: Double = 7.0
 
     let slotCount: Int
     let slotStartX: Double
@@ -59,16 +61,16 @@ struct SliderSpec: Sendable {
     init(totalWidth: CGFloat) {
         let clampedW = max(180.0, totalWidth)
         self.totalWidth = clampedW
-        let tMin = thumbRestSize * 0.5 + 2.0 // concentric 2pt inset inside pill end-cap
+        let tMin = thumbRestSize * 0.5 + 1.0 // concentric 1pt inset inside 11.5pt pill end-cap
         let tMax = max(tMin + 24.0, Double(clampedW) - tMin)
         self.travelMin = tMin
         self.travelMax = tMax
         self.travelSpan = tMax - tMin
 
-        let usable = max(80.0, Double(clampedW) - 24.0)
-        let count = max(12, min(28, Int((usable / 13.5).rounded()) + 1))
+        let usable = max(80.0, Double(clampedW) - 20.0)
+        let count = max(12, min(28, Int((usable / 13.0).rounded()) + 1))
         self.slotCount = count
-        self.slotStartX = 12.0
+        self.slotStartX = 10.0
         self.slotPitch = usable / Double(max(1, count - 1))
     }
 

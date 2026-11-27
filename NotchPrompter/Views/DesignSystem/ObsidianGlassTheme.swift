@@ -11,6 +11,14 @@ import SwiftUI
 import CoreText
 #endif
 
+// MARK: - Unified Control Metrics
+
+public enum ObsidianGlassMetrics {
+    public static let dockButtonHeight: CGFloat = 34
+    public static let dockButtonCornerRadius: CGFloat = 11
+    public static let compactButtonHeight: CGFloat = 27
+}
+
 // MARK: - Obsidian Hardware Palette
 
 public enum ObsidianGlassPalette {

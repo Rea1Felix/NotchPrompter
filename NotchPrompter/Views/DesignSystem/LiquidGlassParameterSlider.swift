@@ -147,7 +147,7 @@ public struct LiquidGlassParameterSlider: View {
             )
         }
         .frame(minWidth: 180.0, maxWidth: .infinity)
-        .frame(height: 42.0)
+        .frame(height: SliderSpec.defaultLayoutHeight)
         .zIndex(tooltipActive ? 10.0 : 0.0)
         .onChange(of: value) { _, newValue in
             engine.reduceMotion = reduceMotion
@@ -200,7 +200,7 @@ public struct LiquidGlassParameterSlider: View {
             x: spec.effectPadX + snapshot.thumbCenterX,
             y: spec.effectPadY + spec.trackHeight * 0.5
         )
-        let tooltipCenterY = layoutMidY - spec.trackHeight * 0.5 - 7.0 - 14.0
+        let tooltipCenterY = layoutMidY - spec.trackHeight * 0.5 - 6.0 - 13.0
         let clampedTooltipX = min(
             max(44.0, CGFloat(snapshot.thumbCenterX)),
             max(44.0, spec.totalWidth - 44.0)
@@ -249,20 +249,20 @@ public struct LiquidGlassParameterSlider: View {
             // Floating slashed-zero tabular monospace value pill above thumb
             if snapshot.tooltipOpacity > 0.001 {
                 Text(valueFormatter(value))
-                    .font(ObsidianGlassFont.slashedZeroMono(size: 13.5, weight: .medium))
+                    .font(ObsidianGlassFont.slashedZeroMono(size: 12.5, weight: .medium))
                     .monospacedDigit()
                     .foregroundStyle(Color.white)
-                    .padding(.horizontal, 10.0)
-                    .frame(minWidth: 62.0, minHeight: 28.0, maxHeight: 28.0)
+                    .padding(.horizontal, 9.0)
+                    .frame(minWidth: 58.0, minHeight: 26.0, maxHeight: 26.0)
                     .background(
-                        RoundedRectangle(cornerRadius: 9.5, style: .continuous)
+                        RoundedRectangle(cornerRadius: 8.5, style: .continuous)
                             .fill(ObsidianGlassPalette.tooltipFill)
                     )
                     .overlay(
-                        RoundedRectangle(cornerRadius: 9.5, style: .continuous)
+                        RoundedRectangle(cornerRadius: 8.5, style: .continuous)
                             .strokeBorder(ObsidianGlassPalette.tooltipBorder, lineWidth: 1.0)
                     )
-                    .shadow(color: Color.black.opacity(0.45), radius: 7.0, x: 0.0, y: 3.5)
+                    .shadow(color: Color.black.opacity(0.45), radius: 6.0, x: 0.0, y: 3.0)
                     .position(x: clampedTooltipX, y: tooltipCenterY + snapshot.tooltipOffsetY)
                     .opacity(snapshot.tooltipOpacity)
                     .zIndex(10.0)

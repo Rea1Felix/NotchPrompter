@@ -67,25 +67,28 @@ public struct LiveNotchPreviewCard: View {
     }
 
     private var scaledCurrentFontSize: CGFloat {
-        7.8 + fontRatio * 6.4
+        9.2 + fontRatio * 6.3
     }
 
     private var scaledWingFontSize: CGFloat {
-        5.8 + fontRatio * 3.2
+        6.6 + fontRatio * 3.2
     }
 
     private func resolvedPreviewWidth(for viewportWidth: CGFloat) -> CGFloat {
         let span = max(1.0, OverlaySizeLimits.maxWidth - OverlaySizeLimits.minWidth)
         let widthRatio = min(1.0, max(0.0, (appearance.panelWidth - OverlaySizeLimits.minWidth) / span))
-        let desired = 172.0 + widthRatio * 212.0
-        let maxAllowed = max(172.0, viewportWidth - 20.0)
+        let maxAllowed = max(196.0, viewportWidth - 24.0)
+        let desired = 196.0 + widthRatio * max(0.0, maxAllowed - 196.0)
         return min(desired, maxAllowed)
     }
 
-    private var resolvedPreviewHeight: CGFloat {
+    private func resolvedPreviewHeight(for viewportHeight: CGFloat) -> CGFloat {
         let span = max(1.0, OverlaySizeLimits.maxHeight - OverlaySizeLimits.minHeight)
         let heightRatio = min(1.0, max(0.0, (appearance.panelHeight - OverlaySizeLimits.minHeight) / span))
-        return 52.0 + heightRatio * 56.0
+        let safeCeiling = max(72.0, viewportHeight - (hasNotch ? 28.0 : 40.0))
+        let minHeight = min(72.0, safeCeiling)
+        let maxHeight = min(176.0, safeCeiling)
+        return minHeight + heightRatio * max(0.0, maxHeight - minHeight)
     }
 
     private var formattedCounter: String {
@@ -164,7 +167,7 @@ public struct LiveNotchPreviewCard: View {
     private var macBookViewport: some View {
         GeometryReader { proxy in
             let previewWidth = resolvedPreviewWidth(for: proxy.size.width)
-            let previewHeight = resolvedPreviewHeight
+            let previewHeight = resolvedPreviewHeight(for: proxy.size.height)
 
             ZStack(alignment: .top) {
                 // Obsidian Studio Stage (#05070A -> #0B1018 -> #06080C) + cool slate-blue horizon
@@ -185,34 +188,34 @@ public struct LiveNotchPreviewCard: View {
                         Color.clear
                     ],
                     center: .bottom,
-                    startRadius: 6,
-                    endRadius: 170
+                    startRadius: 8,
+                    endRadius: 240
                 )
 
                 // Subtle simulated macOS menu bar along top bezel
                 HStack(spacing: 6) {
                     HStack(spacing: 4) {
-                        Circle().fill(Color.white.opacity(0.32)).frame(width: 4, height: 4)
-                        RoundedRectangle(cornerRadius: 1).fill(Color.white.opacity(0.24)).frame(width: 14, height: 3)
-                        RoundedRectangle(cornerRadius: 1).fill(Color.white.opacity(0.18)).frame(width: 10, height: 3)
+                        Circle().fill(Color.white.opacity(0.32)).frame(width: 4.5, height: 4.5)
+                        RoundedRectangle(cornerRadius: 1).fill(Color.white.opacity(0.24)).frame(width: 15, height: 3)
+                        RoundedRectangle(cornerRadius: 1).fill(Color.white.opacity(0.18)).frame(width: 11, height: 3)
                     }
                     Spacer()
                     HStack(spacing: 4) {
-                        RoundedRectangle(cornerRadius: 1).fill(Color.white.opacity(0.20)).frame(width: 10, height: 3)
-                        RoundedRectangle(cornerRadius: 1).fill(Color.white.opacity(0.28)).frame(width: 18, height: 3)
+                        RoundedRectangle(cornerRadius: 1).fill(Color.white.opacity(0.20)).frame(width: 11, height: 3)
+                        RoundedRectangle(cornerRadius: 1).fill(Color.white.opacity(0.28)).frame(width: 19, height: 3)
                     }
                 }
-                .padding(.horizontal, 10)
-                .frame(height: 15)
+                .padding(.horizontal, 12)
+                .frame(height: 16)
                 .background(Color.white.opacity(0.035))
 
                 ZStack(alignment: .top) {
                     PrismaticGlowContainer(
                         shape: NotchFusedShape(
                             docked: hasNotch,
-                            topShoulderRadius: 9,
-                            bottomCornerRadius: 16,
-                            floatingCornerRadius: 14
+                            topShoulderRadius: 10,
+                            bottomCornerRadius: 18,
+                            floatingCornerRadius: 15
                         ),
                         fillColor: .black,
                         glowIntensity: effectiveGlow,
@@ -221,14 +224,14 @@ public struct LiveNotchPreviewCard: View {
                         showTopSheen: true,
                         glowBleedPadding: 40
                     ) {
-                        VStack(spacing: 4) {
+                        VStack(spacing: 5) {
                             topEarRow(previewWidth: previewWidth)
                             readingStage(previewWidth: previewWidth)
                                 .frame(maxHeight: .infinity)
                         }
                         .frame(width: previewWidth, height: previewHeight)
                     }
-                    .padding(.top, hasNotch ? 0 : 14)
+                    .padding(.top, hasNotch ? 0 : 16)
 
                     if hasNotch {
                         hardwareCameraNotch
@@ -239,7 +242,7 @@ public struct LiveNotchPreviewCard: View {
                 .animation(.spring(response: 0.30, dampingFraction: 0.85), value: hasNotch)
             }
         }
-        .frame(height: 128)
+        .frame(minHeight: 168, maxHeight: .infinity)
         .frame(maxWidth: .infinity)
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(
@@ -261,38 +264,38 @@ public struct LiveNotchPreviewCard: View {
     private func topEarRow(previewWidth: CGFloat) -> some View {
         let isCompact = previewWidth < 210
         return HStack(spacing: 0) {
-            HStack(spacing: 3) {
+            HStack(spacing: 3.5) {
                 Circle()
                     .fill(statusAccent)
-                    .frame(width: 4.5, height: 4.5)
+                    .frame(width: 5, height: 5)
                 Text(statusLabel)
-                    .font(.system(size: isCompact ? 7.0 : 8.0, weight: .semibold))
+                    .font(.system(size: isCompact ? 7.5 : 8.5, weight: .semibold))
                     .foregroundStyle(statusAccent)
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.leading, hasNotch ? (isCompact ? 9 : 13) : 11)
+            .padding(.leading, hasNotch ? (isCompact ? 10 : 14) : 12)
 
             if hasNotch {
                 Spacer()
-                    .frame(width: 48)
+                    .frame(width: 54)
             }
 
-            HStack(spacing: 3) {
+            HStack(spacing: 4) {
                 Text(formattedCounter)
-                    .font(ObsidianGlassFont.slashedZeroMono(size: isCompact ? 7.0 : 8.0, weight: .medium))
+                    .font(ObsidianGlassFont.slashedZeroMono(size: isCompact ? 7.5 : 8.5, weight: .medium))
                     .foregroundStyle(ObsidianGlassPalette.emissiveSilver.opacity(0.75))
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
 
                 if !hotKeyLabel.isEmpty && !isCompact {
                     Text(hotKeyLabel)
-                        .font(ObsidianGlassFont.slashedZeroMono(size: 7.0, weight: .medium))
+                        .font(ObsidianGlassFont.slashedZeroMono(size: 7.5, weight: .medium))
                         .foregroundStyle(ObsidianGlassPalette.emissiveSilver.opacity(0.78))
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)
-                        .padding(.horizontal, 4)
-                        .padding(.vertical, 1)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1.5)
                         .background(
                             Capsule(style: .continuous)
                                 .fill(Color(red: 0.08, green: 0.09, blue: 0.10))
@@ -304,9 +307,9 @@ public struct LiveNotchPreviewCard: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
-            .padding(.trailing, hasNotch ? (isCompact ? 9 : 13) : 11)
+            .padding(.trailing, hasNotch ? (isCompact ? 10 : 14) : 12)
         }
-        .frame(height: 14)
+        .frame(height: 16)
         .padding(.top, hasNotch ? 0 : 4)
     }
 
@@ -396,24 +399,24 @@ public struct LiveNotchPreviewCard: View {
     private var miniHairline: some View {
         Rectangle()
             .fill(Color.white.opacity(0.11))
-            .frame(width: 0.5, height: 18)
+            .frame(width: 0.5, height: 22)
     }
 
     private var hardwareCameraNotch: some View {
         ZStack {
             UnevenRoundedRectangle(
                 topLeadingRadius: 0,
-                bottomLeadingRadius: 5,
-                bottomTrailingRadius: 5,
+                bottomLeadingRadius: 6,
+                bottomTrailingRadius: 6,
                 topTrailingRadius: 0,
                 style: .continuous
             )
             .fill(Color.black)
-            .frame(width: 44, height: 14)
+            .frame(width: 50, height: 15)
 
             Circle()
                 .fill(Color(red: 0.08, green: 0.09, blue: 0.11))
-                .frame(width: 4, height: 4)
+                .frame(width: 4.5, height: 4.5)
                 .overlay(
                     Circle()
                         .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5)

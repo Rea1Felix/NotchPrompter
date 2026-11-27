@@ -364,10 +364,12 @@ public struct GlowingAIActionButton: View {
         let glowActive = isActive && !isDisabled && glowIntensity > 0.001
         // Orbit smoothly only on hover or loading; hold calm static phase at rest (0% idle CPU).
         let effectiveManualPhase: Double? = manualPhase ?? ((glowActive && (isHovered || isLoading)) ? nil : 0.14)
+        let hasSubtitle = (subtitle?.isEmpty == false)
+        let cornerRadius = hasSubtitle ? 14.0 : ObsidianGlassMetrics.dockButtonCornerRadius
 
         Button(action: action) {
             PrismaticGlowContainer(
-                shape: NotchFusedShape(docked: false, floatingCornerRadius: 14),
+                shape: NotchFusedShape(docked: false, floatingCornerRadius: cornerRadius),
                 fillColor: Color(.sRGB, red: 0.04, green: 0.043, blue: 0.05),
                 glowIntensity: effectiveGlow,
                 isActive: glowActive,
@@ -375,20 +377,20 @@ public struct GlowingAIActionButton: View {
                 showTopSheen: false,
                 glowBleedPadding: 40
             ) {
-                HStack(spacing: 8) {
+                HStack(spacing: hasSubtitle ? 8 : 6.5) {
                     if isLoading {
                         ProgressView()
                             .controlSize(.small)
                             .tint(ObsidianGlassPalette.emissiveIce)
                     } else {
                         Image(systemName: "sparkles")
-                            .font(.system(size: 13.5, weight: .semibold))
+                            .font(.system(size: hasSubtitle ? 13.5 : 12.0, weight: .semibold))
                             .foregroundStyle(ObsidianGlassPalette.emissiveIce.opacity(isDisabled ? 0.40 : 0.98))
                     }
 
                     VStack(alignment: .leading, spacing: 1) {
                         Text(title)
-                            .font(.system(size: 13.5, weight: .semibold))
+                            .font(.system(size: hasSubtitle ? 13.5 : 12.5, weight: .semibold))
                             .foregroundStyle(ObsidianGlassPalette.emissiveIce.opacity(isDisabled ? 0.42 : 0.98))
 
                         if let subtitle, !subtitle.isEmpty {
@@ -398,11 +400,12 @@ public struct GlowingAIActionButton: View {
                         }
                     }
                 }
-                .padding(.horizontal, 19)
-                .padding(.vertical, subtitle == nil ? 10.5 : 8.5)
+                .padding(.horizontal, hasSubtitle ? 19 : 16)
+                .padding(.vertical, hasSubtitle ? 8.5 : 0)
+                .frame(height: hasSubtitle ? nil : ObsidianGlassMetrics.dockButtonHeight)
                 .background {
                     LiquidGlassCapBackground(
-                        cornerRadius: 14,
+                        cornerRadius: cornerRadius,
                         tone: .satinSlate,
                         isHovered: isHovered,
                         isDisabled: isDisabled,
@@ -411,7 +414,7 @@ public struct GlowingAIActionButton: View {
                     )
                     .equatable()
                 }
-                .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             }
         }
         .buttonStyle(
