@@ -12,6 +12,10 @@
 		A10000030000000000000001 /* TextNormalizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000030000000000000001 /* TextNormalizer.swift */; };
 		A10000040000000000000001 /* TeleprompterMatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000040000000000000001 /* TeleprompterMatcher.swift */; };
 		A10000050000000000000001 /* NotchPlacementCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000050000000000000001 /* NotchPlacementCalculator.swift */; };
+		A10000060000000000000001 /* SpokenTokenCanonicalizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000060000000000000001 /* SpokenTokenCanonicalizer.swift */; };
+		A10000070000000000000001 /* SequenceAligner.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000070000000000000001 /* SequenceAligner.swift */; };
+		A10000080000000000000001 /* UtteranceSegmentTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000080000000000000001 /* UtteranceSegmentTracker.swift */; };
+		A10000090000000000000001 /* ContextualHintExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000090000000000000001 /* ContextualHintExtractor.swift */; };
 
 		A20000010000000000000001 /* SpeechPreflightService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000010000000000000001 /* SpeechPreflightService.swift */; };
 		A20000020000000000000001 /* AppleSpeechEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000020000000000000001 /* AppleSpeechEngine.swift */; };
@@ -35,6 +39,7 @@
 		A30000020000000000000001 /* TextNormalizerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000020000000000000001 /* TextNormalizerTests.swift */; };
 		A30000030000000000000001 /* TeleprompterMatcherTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000030000000000000001 /* TeleprompterMatcherTests.swift */; };
 		A30000040000000000000001 /* NotchPlacementCalculatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000040000000000000001 /* NotchPlacementCalculatorTests.swift */; };
+		A30000050000000000000001 /* CoreDomainGovernanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000050000000000000001 /* CoreDomainGovernanceTests.swift */; };
 
 		A40000010000000000000001 /* libNotchPrompterCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = P10000010000000000000001 /* libNotchPrompterCore.a */; };
 		A40000020000000000000001 /* Speech.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F10000010000000000000001 /* Speech.framework */; };
@@ -70,6 +75,10 @@
 		B10000030000000000000001 /* TextNormalizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextNormalizer.swift; sourceTree = "<group>"; };
 		B10000040000000000000001 /* TeleprompterMatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeleprompterMatcher.swift; sourceTree = "<group>"; };
 		B10000050000000000000001 /* NotchPlacementCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchPlacementCalculator.swift; sourceTree = "<group>"; };
+		B10000060000000000000001 /* SpokenTokenCanonicalizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpokenTokenCanonicalizer.swift; sourceTree = "<group>"; };
+		B10000070000000000000001 /* SequenceAligner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SequenceAligner.swift; sourceTree = "<group>"; };
+		B10000080000000000000001 /* UtteranceSegmentTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UtteranceSegmentTracker.swift; sourceTree = "<group>"; };
+		B10000090000000000000001 /* ContextualHintExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContextualHintExtractor.swift; sourceTree = "<group>"; };
 
 		B20000010000000000000001 /* SpeechPreflightService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechPreflightService.swift; sourceTree = "<group>"; };
 		B20000020000000000000001 /* AppleSpeechEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleSpeechEngine.swift; sourceTree = "<group>"; };
@@ -94,6 +103,7 @@
 		B30000020000000000000001 /* TextNormalizerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextNormalizerTests.swift; sourceTree = "<group>"; };
 		B30000030000000000000001 /* TeleprompterMatcherTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeleprompterMatcherTests.swift; sourceTree = "<group>"; };
 		B30000040000000000000001 /* NotchPlacementCalculatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchPlacementCalculatorTests.swift; sourceTree = "<group>"; };
+		B30000050000000000000001 /* CoreDomainGovernanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreDomainGovernanceTests.swift; sourceTree = "<group>"; };
 
 		F10000010000000000000001 /* Speech.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Speech.framework; path = System/Library/Frameworks/Speech.framework; sourceTree = SDKROOT; };
 		F10000020000000000000001 /* AVFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVFoundation.framework; path = System/Library/Frameworks/AVFoundation.framework; sourceTree = SDKROOT; };
@@ -161,6 +171,10 @@
 				B10000030000000000000001 /* TextNormalizer.swift */,
 				B10000040000000000000001 /* TeleprompterMatcher.swift */,
 				B10000050000000000000001 /* NotchPlacementCalculator.swift */,
+				B10000060000000000000001 /* SpokenTokenCanonicalizer.swift */,
+				B10000070000000000000001 /* SequenceAligner.swift */,
+				B10000080000000000000001 /* UtteranceSegmentTracker.swift */,
+				B10000090000000000000001 /* ContextualHintExtractor.swift */,
 			);
 			path = NotchPrompterCore;
 			sourceTree = "<group>";
@@ -237,6 +251,7 @@
 				B30000020000000000000001 /* TextNormalizerTests.swift */,
 				B30000030000000000000001 /* TeleprompterMatcherTests.swift */,
 				B30000040000000000000001 /* NotchPlacementCalculatorTests.swift */,
+				B30000050000000000000001 /* CoreDomainGovernanceTests.swift */,
 			);
 			path = NotchPrompterTests;
 			sourceTree = "<group>";
@@ -389,6 +404,10 @@
 				A10000030000000000000001 /* TextNormalizer.swift in Sources */,
 				A10000040000000000000001 /* TeleprompterMatcher.swift in Sources */,
 				A10000050000000000000001 /* NotchPlacementCalculator.swift in Sources */,
+				A10000060000000000000001 /* SpokenTokenCanonicalizer.swift in Sources */,
+				A10000070000000000000001 /* SequenceAligner.swift in Sources */,
+				A10000080000000000000001 /* UtteranceSegmentTracker.swift in Sources */,
+				A10000090000000000000001 /* ContextualHintExtractor.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -424,6 +443,7 @@
 				A30000020000000000000001 /* TextNormalizerTests.swift in Sources */,
 				A30000030000000000000001 /* TeleprompterMatcherTests.swift in Sources */,
 				A30000040000000000000001 /* NotchPlacementCalculatorTests.swift in Sources */,
+				A30000050000000000000001 /* CoreDomainGovernanceTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

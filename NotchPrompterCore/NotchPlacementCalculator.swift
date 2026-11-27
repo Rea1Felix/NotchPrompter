@@ -11,94 +11,6 @@ public enum NotchPlacementCalculator {
         return right.minX > left.maxX
     }
 
-    public static func defaultPanelFrame(
-        for screen: ScreenGeometry,
-        panelSize: CGSize,
-        topMargin: CGFloat = 6,
-        horizontalPadding: CGFloat = 12
-    ) -> NotchPlacementResult {
-        let width = max(0, panelSize.width)
-        let height = max(0, panelSize.height)
-        let visible = screen.visibleFrame
-
-        let notched = hasNotch(in: screen)
-        let anchorCenterX: CGFloat
-        let anchorTopY: CGFloat
-
-        if notched, let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
-            anchorCenterX = (left.maxX + right.minX) / 2.0
-            anchorTopY = min(screen.frame.maxY - screen.safeAreaTopInset, visible.maxY) - topMargin
-        } else {
-            anchorCenterX = visible.midX
-            anchorTopY = visible.maxY - topMargin
-        }
-
-        let rawX = anchorCenterX - width / 2.0
-        let rawY = anchorTopY - height
-
-        let clampedX = clampCoordinate(
-            rawX,
-            size: width,
-            rangeMin: visible.minX,
-            rangeMax: visible.maxX,
-            padding: horizontalPadding,
-            fallbackCenter: visible.midX
-        )
-
-        let minY = visible.minY + horizontalPadding
-        let maxY = anchorTopY - height
-        let clampedY: CGFloat
-        if minY <= maxY {
-            clampedY = min(max(rawY, minY), maxY)
-        } else {
-            clampedY = max(visible.minY, maxY)
-        }
-
-        return NotchPlacementResult(
-            panelFrame: CGRect(x: clampedX, y: clampedY, width: width, height: height),
-            hasNotch: notched,
-            anchorCenterX: anchorCenterX,
-            anchorTopY: anchorTopY
-        )
-    }
-
-    public static func resizedFrameKeepingTopAnchor(
-        currentFrame: CGRect,
-        newSize: CGSize,
-        within visibleFrame: CGRect,
-        padding: CGFloat = 12
-    ) -> CGRect {
-        let width = max(0, newSize.width)
-        let height = max(0, newSize.height)
-        let topY = currentFrame.maxY
-        let centerX = currentFrame.midX
-
-        let rawX = centerX - width / 2.0
-        let rawY = topY - height
-
-        let clampedX = clampCoordinate(
-            rawX,
-            size: width,
-            rangeMin: visibleFrame.minX,
-            rangeMax: visibleFrame.maxX,
-            padding: padding,
-            fallbackCenter: visibleFrame.midX
-        )
-
-        let minY = visibleFrame.minY + padding
-        let maxY = visibleFrame.maxY - height
-        let clampedY: CGFloat
-        if minY <= maxY {
-            clampedY = min(max(rawY, minY), maxY)
-        } else if height <= visibleFrame.height {
-            clampedY = min(max(rawY, visibleFrame.minY), maxY)
-        } else {
-            clampedY = visibleFrame.maxY - height
-        }
-
-        return CGRect(x: clampedX, y: clampedY, width: width, height: height)
-    }
-
     public static func clampedFrame(
         _ frame: CGRect,
         within visibleFrame: CGRect,
@@ -161,7 +73,7 @@ public enum NotchPlacementCalculator {
     public static func fusedDockedPlacement(
         for screen: ScreenGeometry,
         visualSize: CGSize,
-        glowBleed: CGFloat = 56,
+        glowBleed: CGFloat = OverlaySizeLimits.defaultGlowBleed,
         topMarginWhenNoNotch: CGFloat = 8,
         horizontalPadding: CGFloat = 12
     ) -> FusedPanelPlacement {
@@ -190,7 +102,7 @@ public enum NotchPlacementCalculator {
                 height: height
             )
             let bleedInsets = GlowBleedInsets(top: 0, left: bleed, bottom: bleed, right: bleed)
-            let windowFrame = expandFrame(visualFrame, by: bleedInsets)
+            let windowFrame = bleedInsets.expand(visualFrame)
             return FusedPanelPlacement(
                 windowFrame: windowFrame,
                 visualFrame: visualFrame,
@@ -227,7 +139,7 @@ public enum NotchPlacementCalculator {
             let visualFrame = CGRect(x: clampedX, y: clampedY, width: width, height: height)
             let topBleed = min(bleed, max(0, screen.frame.maxY - visualFrame.maxY))
             let bleedInsets = GlowBleedInsets(top: topBleed, left: bleed, bottom: bleed, right: bleed)
-            let windowFrame = expandFrame(visualFrame, by: bleedInsets)
+            let windowFrame = bleedInsets.expand(visualFrame)
             return FusedPanelPlacement(
                 windowFrame: windowFrame,
                 visualFrame: visualFrame,
@@ -243,7 +155,7 @@ public enum NotchPlacementCalculator {
         visualTopY: CGFloat,
         visualSize: CGSize,
         in screen: ScreenGeometry,
-        glowBleed: CGFloat = 56,
+        glowBleed: CGFloat = OverlaySizeLimits.defaultGlowBleed,
         padding: CGFloat = 8
     ) -> FusedPanelPlacement {
         let metrics = notchMetrics(in: screen)
@@ -262,7 +174,7 @@ public enum NotchPlacementCalculator {
         let visualFrame = clampedFrame(rawVisual, within: screen.visibleFrame, padding: padding)
         let topBleed = min(bleed, max(0, screen.frame.maxY - visualFrame.maxY))
         let bleedInsets = GlowBleedInsets(top: topBleed, left: bleed, bottom: bleed, right: bleed)
-        let windowFrame = expandFrame(visualFrame, by: bleedInsets)
+        let windowFrame = bleedInsets.expand(visualFrame)
 
         return FusedPanelPlacement(
             windowFrame: windowFrame,
@@ -291,15 +203,6 @@ public enum NotchPlacementCalculator {
         let nearTop = visualFrame.maxY >= (screen.frame.maxY - screen.safeAreaTopInset - snapDistance)
         let nearCenter = abs(visualFrame.midX - metrics.notchCenterX) <= max(snapDistance * 2.5, 70)
         return nearTop && nearCenter
-    }
-
-    private static func expandFrame(_ frame: CGRect, by insets: GlowBleedInsets) -> CGRect {
-        CGRect(
-            x: frame.minX - insets.left,
-            y: frame.minY - insets.bottom,
-            width: frame.width + insets.left + insets.right,
-            height: frame.height + insets.top + insets.bottom
-        )
     }
 
     private static func clampCoordinate(

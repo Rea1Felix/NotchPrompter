@@ -512,45 +512,9 @@ public struct MainWindowView: View {
     }
 
     private var previewCardSection: some View {
-        let previousSentence: String = {
-            guard !coordinator.sentences.isEmpty else { return "" }
-            if coordinator.isCompleted {
-                return coordinator.sentences.last?.text ?? ""
-            }
-            let idx = min(max(0, coordinator.currentIndex), coordinator.sentences.count - 1)
-            return idx > 0 ? coordinator.sentences[idx - 1].text : ""
-        }()
-
-        let currentSentence: String = {
-            guard !coordinator.sentences.isEmpty else { return "請先輸入講稿內容" }
-            if coordinator.isCompleted { return "稿件已讀完" }
-            let idx = min(max(0, coordinator.currentIndex), coordinator.sentences.count - 1)
-            return coordinator.sentences[idx].text
-        }()
-
-        let nextSentence: String = {
-            guard !coordinator.sentences.isEmpty, !coordinator.isCompleted else { return "" }
-            let idx = min(max(0, coordinator.currentIndex), coordinator.sentences.count - 1)
-            if idx + 1 < coordinator.sentences.count {
-                return coordinator.sentences[idx + 1].text
-            }
-            return "（最後一句）"
-        }()
-
-        return LiveNotchPreviewCard(
-            previousSentence: previousSentence,
-            currentSentence: currentSentence,
-            nextSentence: nextSentence,
-            currentSentenceNumber: coordinator.displaySentenceNumber,
-            totalSentences: coordinator.sentences.count,
-            fontSize: coordinator.fontSize,
-            panelWidth: coordinator.panelWidth,
-            panelHeight: coordinator.panelHeight,
-            primaryColumnWidth: coordinator.primaryColumnWidth,
-            glowLevel: coordinator.glowLevel,
-            isGlowEnabled: coordinator.isGlowEnabled,
-            showPreviousContext: coordinator.showPreviousContext,
-            showNextContext: coordinator.showNextContext,
+        LiveNotchPreviewCard(
+            appearance: coordinator.appearance,
+            readingContext: coordinator.readingContext,
             hotKeyLabel: coordinator.hotKeyPreset.displayTitle,
             hasNotch: coordinator.selectedScreenHasNotch,
             isVoiceFollowing: coordinator.isVoiceFollowing,
@@ -560,33 +524,28 @@ public struct MainWindowView: View {
 
     private var appearanceAndHotKeyCard: some View {
         let fontSizeBinding = Binding<Double>(
-            get: { Double(coordinator.fontSize) },
-            set: { coordinator.fontSize = CGFloat($0.rounded()) }
+            get: { Double(coordinator.appearance.fontSize) },
+            set: { coordinator.appearance.fontSize = CGFloat($0.rounded()) }
         )
         let primaryColumnWidthBinding = Binding<Double>(
-            get: { Double(coordinator.primaryColumnWidth) },
-            set: { coordinator.primaryColumnWidth = CGFloat(($0 / 10.0).rounded() * 10.0) }
+            get: { Double(coordinator.appearance.primaryColumnWidth) },
+            set: { coordinator.appearance.primaryColumnWidth = CGFloat(($0 / 10.0).rounded() * 10.0) }
         )
         let panelWidthBinding = Binding<Double>(
-            get: { Double(coordinator.panelWidth) },
-            set: { coordinator.panelWidth = CGFloat(($0 / 10.0).rounded() * 10.0) }
+            get: { Double(coordinator.appearance.panelWidth) },
+            set: { coordinator.appearance.panelWidth = CGFloat(($0 / 10.0).rounded() * 10.0) }
         )
         let panelHeightBinding = Binding<Double>(
-            get: { Double(coordinator.panelHeight) },
-            set: { coordinator.panelHeight = CGFloat(($0 / 4.0).rounded() * 4.0) }
+            get: { Double(coordinator.appearance.panelHeight) },
+            set: { coordinator.appearance.panelHeight = CGFloat(($0 / 4.0).rounded() * 4.0) }
         )
         let glowBinding = Binding<Double>(
-            get: { coordinator.isGlowEnabled ? coordinator.glowLevel * 100.0 : 0.0 },
-            set: { newPercent in
-                let normalized = min(1.0, max(0.0, newPercent / 100.0))
-                if normalized <= 0.005 {
-                    coordinator.isGlowEnabled = false
-                    coordinator.glowLevel = 0.0
-                } else {
-                    coordinator.isGlowEnabled = true
-                    coordinator.glowLevel = normalized
-                }
-            }
+            get: { coordinator.appearance.glow.effectiveMultiplier * 100.0 },
+            set: { coordinator.appearance.glow.setLevel($0 / 100.0) }
+        )
+        let glowEnabledBinding = Binding<Bool>(
+            get: { coordinator.appearance.glow.isEnabled },
+            set: { coordinator.appearance.glow.setEnabled($0) }
         )
 
         let selectedScreenName: String = {
@@ -607,11 +566,11 @@ public struct MainWindowView: View {
                 VStack(spacing: 0) {
                     sliderRow(
                         label: "字體大小",
-                        valueText: "\(Int(coordinator.fontSize)) pt"
+                        valueText: "\(Int(coordinator.appearance.fontSize)) pt"
                     ) {
                         LiquidGlassParameterSlider(
                             value: fontSizeBinding,
-                            in: 16...36,
+                            in: Double(OverlaySizeLimits.minFontSize)...Double(OverlaySizeLimits.maxFontSize),
                             step: 1,
                             kind: .fontSize,
                             accessibilityLabel: "字體大小",
@@ -622,7 +581,7 @@ public struct MainWindowView: View {
 
                     sliderRow(
                         label: "主稿寬度",
-                        valueText: "\(Int(coordinator.primaryColumnWidth)) px"
+                        valueText: "\(Int(coordinator.appearance.primaryColumnWidth)) px"
                     ) {
                         LiquidGlassParameterSlider(
                             value: primaryColumnWidthBinding,
@@ -637,7 +596,7 @@ public struct MainWindowView: View {
 
                     sliderRow(
                         label: "視窗寬度",
-                        valueText: "\(Int(coordinator.panelWidth)) px"
+                        valueText: "\(Int(coordinator.appearance.panelWidth)) px"
                     ) {
                         LiquidGlassParameterSlider(
                             value: panelWidthBinding,
@@ -652,7 +611,7 @@ public struct MainWindowView: View {
 
                     sliderRow(
                         label: "視窗高度",
-                        valueText: "\(Int(coordinator.panelHeight)) px"
+                        valueText: "\(Int(coordinator.appearance.panelHeight)) px"
                     ) {
                         LiquidGlassParameterSlider(
                             value: panelHeightBinding,
@@ -681,8 +640,8 @@ public struct MainWindowView: View {
                         )
 
                         ObsidianGlassTogglePill(
-                            title: coordinator.isGlowEnabled ? "開啟" : "關閉",
-                            isOn: $coordinator.isGlowEnabled,
+                            title: coordinator.appearance.glow.isEnabled ? "開啟" : "關閉",
+                            isOn: glowEnabledBinding,
                             showCheckmark: false,
                             compactWidth: 50
                         )
@@ -701,11 +660,11 @@ public struct MainWindowView: View {
 
                     ObsidianGlassTogglePill(
                         title: "左側：上一段",
-                        isOn: $coordinator.showPreviousContext
+                        isOn: $coordinator.appearance.context.showPreviousContext
                     )
                     ObsidianGlassTogglePill(
                         title: "右側：下一段",
-                        isOn: $coordinator.showNextContext
+                        isOn: $coordinator.appearance.context.showNextContext
                     )
                 }
                 .padding(.top, 1)
@@ -905,7 +864,7 @@ public struct MainWindowView: View {
                             isActive: !coordinator.sentences.isEmpty,
                             isLoading: coordinator.isStartingVoice,
                             isDisabled: coordinator.sentences.isEmpty || coordinator.isStartingVoice || coordinator.isDownloadingModel,
-                            glowIntensity: coordinator.effectiveGlowMultiplier
+                            glowIntensity: coordinator.appearance.glow.effectiveMultiplier
                         ) {
                             Task {
                                 await coordinator.startVoicePrompter()
@@ -932,7 +891,7 @@ public struct MainWindowView: View {
                             isActive: !coordinator.sentences.isEmpty,
                             isLoading: coordinator.isStartingVoice,
                             isDisabled: coordinator.sentences.isEmpty || coordinator.isStartingVoice || coordinator.isDownloadingModel,
-                            glowIntensity: coordinator.effectiveGlowMultiplier
+                            glowIntensity: coordinator.appearance.glow.effectiveMultiplier
                         ) {
                             if isActivelyListening {
                                 coordinator.pauseVoiceFollow()

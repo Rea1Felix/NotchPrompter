@@ -24,7 +24,7 @@ public struct PrompterOverlayView: View {
         let isDocked = coordinator.dockMode == .dockedToNotch && coordinator.notchMetrics.hasNotch
         let effectiveHovered = forceHovered ?? coordinator.isOverlayHovered
         let hasLiveMotion = coordinator.isVoiceFollowing && !coordinator.isPaused && !coordinator.isCompleted
-        let isGlowActive = coordinator.isGlowEnabled && !coordinator.isPaused && !coordinator.isCompleted
+        let isGlowActive = coordinator.appearance.glow.isEnabled && !coordinator.isPaused && !coordinator.isCompleted
         let effectiveGlow = resolvedGlowMultiplier(
             hasLiveMotion: hasLiveMotion,
             isGlowActive: isGlowActive
@@ -43,10 +43,10 @@ public struct PrompterOverlayView: View {
             glowBleedPadding: 0
         ) {
             innerCard(isDocked: isDocked, effectiveHovered: effectiveHovered)
-                .frame(width: coordinator.panelWidth)
+                .frame(width: coordinator.appearance.panelWidth)
                 .frame(
-                    minHeight: coordinator.panelHeight,
-                    maxHeight: effectiveHovered ? nil : coordinator.panelHeight
+                    minHeight: coordinator.appearance.panelHeight,
+                    maxHeight: effectiveHovered ? nil : coordinator.appearance.panelHeight
                 )
                 .onGeometryChange(for: CGFloat.self) { proxy in
                     proxy.size.height
@@ -61,7 +61,7 @@ public struct PrompterOverlayView: View {
     }
 
     private func resolvedGlowMultiplier(hasLiveMotion: Bool, isGlowActive: Bool) -> Double {
-        let base = coordinator.effectiveGlowMultiplier
+        let base = coordinator.appearance.glow.effectiveMultiplier
         guard base > 0.001 else { return 0.0 }
         if hasLiveMotion {
             return base
@@ -224,9 +224,10 @@ public struct PrompterOverlayView: View {
     }
 
     private var rightCounterAndHotKey: some View {
-        HStack(spacing: 6) {
-            if !coordinator.sentences.isEmpty {
-                Text(String(format: "%02d / %02d", coordinator.displaySentenceNumber, coordinator.sentences.count))
+        let reading = coordinator.readingContext
+        return HStack(spacing: 6) {
+            if !reading.isEmpty {
+                Text(String(format: "%02d / %02d", reading.displayNumber, reading.totalCount))
                     .font(ObsidianGlassFont.slashedZeroMono(size: 11, weight: .semibold))
                     .foregroundStyle(Color.white.opacity(0.86))
             }
@@ -269,30 +270,32 @@ public struct PrompterOverlayView: View {
     // MARK: - 3-Column Contextual Reading Stage
 
     private func readingStage(isDocked: Bool, horizontalPadding: CGFloat) -> some View {
-        let stageWidth = max(260, coordinator.panelWidth - horizontalPadding * 2)
+        let appearance = coordinator.appearance
+        let reading = coordinator.readingContext
+        let stageWidth = max(260, appearance.panelWidth - horizontalPadding * 2)
 
         return VStack(spacing: 8) {
-            if coordinator.sentences.isEmpty {
+            if reading.isEmpty {
                 Spacer(minLength: 0)
                 Text("尚未載入講稿")
-                    .font(.system(size: coordinator.fontSize, weight: .semibold))
+                    .font(.system(size: appearance.fontSize, weight: .semibold))
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
-            } else if coordinator.isCompleted {
+            } else if reading.isCompleted {
                 Spacer(minLength: 0)
                 VStack(spacing: 6) {
                     Text("稿件已讀完")
-                        .font(.system(size: coordinator.fontSize, weight: .semibold))
+                        .font(.system(size: appearance.fontSize, weight: .semibold))
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity)
                         .fixedSize(horizontal: false, vertical: true)
 
                     Text("可點選「上一句」或「重置進度」重新開始")
-                        .font(.system(size: max(12.5, coordinator.fontSize * 0.62), weight: .regular))
+                        .font(.system(size: max(12.5, appearance.fontSize * 0.62), weight: .regular))
                         .foregroundStyle(Color.white.opacity(0.46))
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity)
@@ -301,33 +304,17 @@ public struct PrompterOverlayView: View {
                 Spacer(minLength: 0)
                 progressHairline
             } else {
-                let safeIndex = min(max(0, coordinator.currentIndex), coordinator.sentences.count - 1)
-                let prevText = safeIndex > 0 ? coordinator.sentences[safeIndex - 1].text : "—"
-                let hasPrevious = safeIndex > 0
-                let currText = coordinator.sentences[safeIndex].text
-                let nextText = safeIndex + 1 < coordinator.sentences.count
-                    ? coordinator.sentences[safeIndex + 1].text
-                    : "（最後一句）"
-
                 ViewThatFits(in: .vertical) {
                     contextualColumns(
                         stageWidth: stageWidth,
-                        safeIndex: safeIndex,
-                        prevText: prevText,
-                        hasPrevious: hasPrevious,
-                        currText: currText,
-                        nextText: nextText
+                        reading: reading
                     )
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
 
                     ScrollView(.vertical, showsIndicators: false) {
                         contextualColumns(
                             stageWidth: stageWidth,
-                            safeIndex: safeIndex,
-                            prevText: prevText,
-                            hasPrevious: hasPrevious,
-                            currText: currText,
-                            nextText: nextText
+                            reading: reading
                         )
                         .padding(.vertical, 2)
                     }
@@ -342,18 +329,15 @@ public struct PrompterOverlayView: View {
     @ViewBuilder
     private func contextualColumns(
         stageWidth: CGFloat,
-        safeIndex: Int,
-        prevText: String,
-        hasPrevious: Bool,
-        currText: String,
-        nextText: String
+        reading: ReadingContextSnapshot
     ) -> some View {
-        let showLeft = coordinator.showPreviousContext
-        let showRight = coordinator.showNextContext
-        let wingFontSize = max(12, coordinator.fontSize * 0.60)
+        let appearance = coordinator.appearance
+        let showLeft = appearance.context.showPreviousContext
+        let showRight = appearance.context.showNextContext
+        let wingFontSize = max(12, appearance.fontSize * 0.60)
         let layout = OverlayColumnLayout.compute(
             stageWidth: stageWidth,
-            preferredCenterWidth: coordinator.primaryColumnWidth,
+            preferredCenterWidth: appearance.primaryColumnWidth,
             showPreviousContext: showLeft,
             showNextContext: showRight,
             dividerSlotWidth: 20.5
@@ -370,9 +354,9 @@ public struct PrompterOverlayView: View {
                     Text("上一句")
                         .font(.system(size: 9.5, weight: .semibold))
                         .foregroundStyle(Color.white.opacity(0.32))
-                    Text(prevText)
+                    Text(reading.previousText)
                         .font(.system(size: wingFontSize, weight: .regular))
-                        .foregroundStyle(Color.white.opacity(hasPrevious ? 0.46 : 0.22))
+                        .foregroundStyle(Color.white.opacity(reading.hasPrevious ? 0.46 : 0.22))
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
@@ -383,15 +367,15 @@ public struct PrompterOverlayView: View {
                     .padding(.horizontal, 10)
             }
 
-            Text(currText)
-                .id(safeIndex)
-                .font(.system(size: coordinator.fontSize, weight: .semibold))
+            Text(reading.currentText)
+                .id(reading.safeIndex)
+                .font(.system(size: appearance.fontSize, weight: .semibold))
                 .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
                 .frame(width: layout.centerWidth, alignment: .center)
                 .fixedSize(horizontal: false, vertical: true)
                 .transition(.opacity.combined(with: .move(edge: .bottom)))
-                .animation(.easeOut(duration: 0.2), value: safeIndex)
+                .animation(.easeOut(duration: 0.2), value: reading.safeIndex)
 
             if showRight {
                 columnHairline
@@ -401,7 +385,7 @@ public struct PrompterOverlayView: View {
                     Text("下一句")
                         .font(.system(size: 9.5, weight: .semibold))
                         .foregroundStyle(Color.white.opacity(0.32))
-                    Text(nextText)
+                    Text(reading.nextText)
                         .font(.system(size: wingFontSize, weight: .regular))
                         .foregroundStyle(Color.white.opacity(0.48))
                         .multilineTextAlignment(.leading)
@@ -427,12 +411,7 @@ public struct PrompterOverlayView: View {
     }
 
     private var progressHairline: some View {
-        let total = max(1, coordinator.sentences.count)
-        let fraction = coordinator.isCompleted
-            ? 1.0
-            : min(1.0, max(0.0, Double(coordinator.displaySentenceNumber) / Double(total)))
-
-        return ObsidianGlassProgressBar(fraction: fraction, height: 2.5)
+        ObsidianGlassProgressBar(fraction: coordinator.readingContext.progressFraction, height: 2.5)
     }
 
     // MARK: - Hover Glass Dock
@@ -482,7 +461,7 @@ public struct PrompterOverlayView: View {
                 systemName: "textformat.size.smaller",
                 helpText: "縮小字體",
                 size: 26,
-                isDisabled: coordinator.fontSize <= 16
+                isDisabled: coordinator.appearance.fontSize <= OverlaySizeLimits.minFontSize
             ) {
                 coordinator.decreaseFontSize()
             }
@@ -491,7 +470,7 @@ public struct PrompterOverlayView: View {
                 systemName: "textformat.size.larger",
                 helpText: "放大字體",
                 size: 26,
-                isDisabled: coordinator.fontSize >= 36
+                isDisabled: coordinator.appearance.fontSize >= OverlaySizeLimits.maxFontSize
             ) {
                 coordinator.increaseFontSize()
             }

@@ -106,50 +106,9 @@ public struct ScreenGeometry: Equatable, Sendable {
     }
 }
 
-public struct NotchPlacementResult: Equatable, Sendable {
-    public let panelFrame: CGRect
-    public let hasNotch: Bool
-    public let anchorCenterX: CGFloat
-    public let anchorTopY: CGFloat
-
-    public init(panelFrame: CGRect, hasNotch: Bool, anchorCenterX: CGFloat, anchorTopY: CGFloat) {
-        self.panelFrame = panelFrame
-        self.hasNotch = hasNotch
-        self.anchorCenterX = anchorCenterX
-        self.anchorTopY = anchorTopY
-    }
-}
-
 public enum NotchDockMode: String, Equatable, Sendable {
     case dockedToNotch
     case detachedFloating
-}
-
-public enum GlowIntensityPreset: String, CaseIterable, Identifiable, Equatable, Sendable, Codable {
-    case off
-    case subtle
-    case standard
-    case vivid
-
-    public var id: String { rawValue }
-
-    public var displayName: String {
-        switch self {
-        case .off: return "關閉"
-        case .subtle: return "柔和"
-        case .standard: return "標準"
-        case .vivid: return "鮮明"
-        }
-    }
-
-    public var multiplier: Double {
-        switch self {
-        case .off: return 0.0
-        case .subtle: return 0.55
-        case .standard: return 1.0
-        case .vivid: return 1.45
-        }
-    }
 }
 
 public struct ScriptMetrics: Equatable, Sendable {
@@ -263,6 +222,24 @@ public struct GlowBleedInsets: Equatable, Sendable {
         self.bottom = bottom
         self.right = right
     }
+
+    public func expand(_ visualFrame: CGRect) -> CGRect {
+        CGRect(
+            x: visualFrame.minX - left,
+            y: visualFrame.minY - bottom,
+            width: visualFrame.width + left + right,
+            height: visualFrame.height + top + bottom
+        )
+    }
+
+    public func inset(_ windowFrame: CGRect) -> CGRect {
+        CGRect(
+            x: windowFrame.minX + left,
+            y: windowFrame.minY + bottom,
+            width: max(0, windowFrame.width - left - right),
+            height: max(0, windowFrame.height - top - bottom)
+        )
+    }
 }
 
 public struct FusedPanelPlacement: Equatable, Sendable {
@@ -298,6 +275,10 @@ public struct OverlayContextOptions: Equatable, Sendable, Codable {
 }
 
 public enum OverlaySizeLimits {
+    public static let minFontSize: CGFloat = 16
+    public static let maxFontSize: CGFloat = 36
+    public static let defaultFontSize: CGFloat = 22
+    public static let fontStep: CGFloat = 2
     public static let minWidth: CGFloat = 460
     public static let maxWidth: CGFloat = 1180
     public static let defaultWidth: CGFloat = 740
@@ -309,6 +290,237 @@ public enum OverlaySizeLimits {
     public static let defaultPrimaryColumnWidth: CGFloat = 360
     public static let minContextWingWidth: CGFloat = 92
     public static let defaultGlowBleed: CGFloat = 40
+}
+
+public struct GlowConfiguration: Equatable, Sendable, Codable {
+    public static let defaultLevel: Double = 0.45
+    public static let offThreshold: Double = 0.005
+
+    public private(set) var level: Double
+    public private(set) var isEnabled: Bool
+    public private(set) var lastNonZeroLevel: Double
+
+    public init(level: Double = GlowConfiguration.defaultLevel, isEnabled: Bool = true) {
+        let safeLevel = level.isFinite ? min(max(level, 0.0), 1.0) : Self.defaultLevel
+        if safeLevel <= Self.offThreshold {
+            self.level = 0.0
+            self.isEnabled = false
+            self.lastNonZeroLevel = Self.defaultLevel
+        } else {
+            self.level = safeLevel
+            self.isEnabled = isEnabled
+            self.lastNonZeroLevel = safeLevel
+        }
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let decodedLevel = try container.decodeIfPresent(Double.self, forKey: .level) ?? Self.defaultLevel
+        let decodedEnabled = try container.decodeIfPresent(Bool.self, forKey: .isEnabled) ?? true
+        let decodedLast = try container.decodeIfPresent(Double.self, forKey: .lastNonZeroLevel) ?? Self.defaultLevel
+        self.init(level: decodedLevel, isEnabled: decodedEnabled)
+        if self.level <= Self.offThreshold, decodedLast.isFinite, decodedLast > Self.offThreshold {
+            self.lastNonZeroLevel = min(decodedLast, 1.0)
+        }
+    }
+
+    public var effectiveMultiplier: Double {
+        isEnabled ? level : 0.0
+    }
+
+    public mutating func setLevel(_ newLevel: Double) {
+        let clamped = newLevel.isFinite ? min(max(newLevel, 0.0), 1.0) : 0.0
+        if clamped <= Self.offThreshold {
+            level = 0.0
+            isEnabled = false
+        } else {
+            level = clamped
+            isEnabled = true
+            lastNonZeroLevel = clamped
+        }
+    }
+
+    public mutating func setEnabled(_ enabled: Bool) {
+        if enabled {
+            if level <= Self.offThreshold {
+                level = lastNonZeroLevel > Self.offThreshold ? lastNonZeroLevel : Self.defaultLevel
+            }
+            isEnabled = true
+        } else {
+            if level > Self.offThreshold {
+                lastNonZeroLevel = level
+            }
+            isEnabled = false
+        }
+    }
+
+    public mutating func toggle() {
+        setEnabled(!isEnabled)
+    }
+}
+
+public struct OverlayAppearanceConfig: Equatable, Sendable, Codable {
+    public var fontSize: CGFloat {
+        didSet { fontSize = Self.clampFontSize(fontSize) }
+    }
+
+    public var panelWidth: CGFloat {
+        didSet { panelWidth = Self.clampPanelWidth(panelWidth) }
+    }
+
+    public var panelHeight: CGFloat {
+        didSet { panelHeight = Self.clampPanelHeight(panelHeight) }
+    }
+
+    public var primaryColumnWidth: CGFloat {
+        didSet { primaryColumnWidth = Self.clampPrimaryColumnWidth(primaryColumnWidth) }
+    }
+
+    public var context: OverlayContextOptions
+    public var glow: GlowConfiguration
+
+    public init(
+        fontSize: CGFloat = OverlaySizeLimits.defaultFontSize,
+        panelWidth: CGFloat = OverlaySizeLimits.defaultWidth,
+        panelHeight: CGFloat = OverlaySizeLimits.defaultHeight,
+        primaryColumnWidth: CGFloat = OverlaySizeLimits.defaultPrimaryColumnWidth,
+        context: OverlayContextOptions = OverlayContextOptions(),
+        glow: GlowConfiguration = GlowConfiguration()
+    ) {
+        self.fontSize = Self.clampFontSize(fontSize)
+        self.panelWidth = Self.clampPanelWidth(panelWidth)
+        self.panelHeight = Self.clampPanelHeight(panelHeight)
+        self.primaryColumnWidth = Self.clampPrimaryColumnWidth(primaryColumnWidth)
+        self.context = context
+        self.glow = glow
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            fontSize: try container.decodeIfPresent(CGFloat.self, forKey: .fontSize) ?? OverlaySizeLimits.defaultFontSize,
+            panelWidth: try container.decodeIfPresent(CGFloat.self, forKey: .panelWidth) ?? OverlaySizeLimits.defaultWidth,
+            panelHeight: try container.decodeIfPresent(CGFloat.self, forKey: .panelHeight) ?? OverlaySizeLimits.defaultHeight,
+            primaryColumnWidth: try container.decodeIfPresent(CGFloat.self, forKey: .primaryColumnWidth) ?? OverlaySizeLimits.defaultPrimaryColumnWidth,
+            context: try container.decodeIfPresent(OverlayContextOptions.self, forKey: .context) ?? OverlayContextOptions(),
+            glow: try container.decodeIfPresent(GlowConfiguration.self, forKey: .glow) ?? GlowConfiguration()
+        )
+    }
+
+    public mutating func increaseFontSize() {
+        fontSize = Self.clampFontSize(fontSize + OverlaySizeLimits.fontStep)
+    }
+
+    public mutating func decreaseFontSize() {
+        fontSize = Self.clampFontSize(fontSize - OverlaySizeLimits.fontStep)
+    }
+
+    private static func clampFontSize(_ value: CGFloat) -> CGFloat {
+        guard value.isFinite else { return OverlaySizeLimits.defaultFontSize }
+        return min(max(value, OverlaySizeLimits.minFontSize), OverlaySizeLimits.maxFontSize)
+    }
+
+    private static func clampPanelWidth(_ value: CGFloat) -> CGFloat {
+        guard value.isFinite else { return OverlaySizeLimits.defaultWidth }
+        return min(max(value, OverlaySizeLimits.minWidth), OverlaySizeLimits.maxWidth)
+    }
+
+    private static func clampPanelHeight(_ value: CGFloat) -> CGFloat {
+        guard value.isFinite else { return OverlaySizeLimits.defaultHeight }
+        return min(max(value, OverlaySizeLimits.minHeight), OverlaySizeLimits.maxHeight)
+    }
+
+    private static func clampPrimaryColumnWidth(_ value: CGFloat) -> CGFloat {
+        guard value.isFinite else { return OverlaySizeLimits.defaultPrimaryColumnWidth }
+        return min(max(value, OverlaySizeLimits.minPrimaryColumnWidth), OverlaySizeLimits.maxPrimaryColumnWidth)
+    }
+}
+
+public struct ReadingContextSnapshot: Equatable, Sendable {
+    public let safeIndex: Int
+    public let displayNumber: Int
+    public let totalCount: Int
+    public let previousText: String
+    public let hasPrevious: Bool
+    public let currentText: String
+    public let nextText: String
+    public let hasNext: Bool
+    public let isEmpty: Bool
+    public let isCompleted: Bool
+    public let progressFraction: Double
+
+    public init(
+        safeIndex: Int,
+        displayNumber: Int,
+        totalCount: Int,
+        previousText: String,
+        hasPrevious: Bool,
+        currentText: String,
+        nextText: String,
+        hasNext: Bool,
+        isEmpty: Bool,
+        isCompleted: Bool,
+        progressFraction: Double
+    ) {
+        self.safeIndex = safeIndex
+        self.displayNumber = displayNumber
+        self.totalCount = totalCount
+        self.previousText = previousText
+        self.hasPrevious = hasPrevious
+        self.currentText = currentText
+        self.nextText = nextText
+        self.hasNext = hasNext
+        self.isEmpty = isEmpty
+        self.isCompleted = isCompleted
+        self.progressFraction = progressFraction
+    }
+
+    public static func from(
+        sentences: [ScriptSentence],
+        currentIndex: Int,
+        isCompleted: Bool
+    ) -> ReadingContextSnapshot {
+        guard !sentences.isEmpty else {
+            return ReadingContextSnapshot(
+                safeIndex: 0,
+                displayNumber: 0,
+                totalCount: 0,
+                previousText: "—",
+                hasPrevious: false,
+                currentText: "",
+                nextText: "",
+                hasNext: false,
+                isEmpty: true,
+                isCompleted: false,
+                progressFraction: 0.0
+            )
+        }
+
+        let safeIndex = min(max(0, currentIndex), sentences.count - 1)
+        let displayNumber = min(safeIndex + 1, sentences.count)
+        let hasPrevious = safeIndex > 0
+        let previousText = hasPrevious ? sentences[safeIndex - 1].text : "—"
+        let currentText = sentences[safeIndex].text
+        let hasNext = safeIndex + 1 < sentences.count
+        let nextText = hasNext ? sentences[safeIndex + 1].text : "（最後一句）"
+        let progressFraction = isCompleted
+            ? 1.0
+            : min(1.0, max(0.0, Double(displayNumber) / Double(sentences.count)))
+
+        return ReadingContextSnapshot(
+            safeIndex: safeIndex,
+            displayNumber: displayNumber,
+            totalCount: sentences.count,
+            previousText: previousText,
+            hasPrevious: hasPrevious,
+            currentText: currentText,
+            nextText: nextText,
+            hasNext: hasNext,
+            isEmpty: false,
+            isCompleted: isCompleted,
+            progressFraction: progressFraction
+        )
+    }
 }
 
 public struct OverlayColumnLayout: Equatable, Sendable {

@@ -2,21 +2,10 @@ import NotchPrompterCore
 import SwiftUI
 
 /// Live WYSIWYG MacBook top-bezel simulator styled in the Obsidian Liquid-Glass hardware aesthetic,
-/// responding in real time to font size, panel width & height, 3-column wings, glow level, and notch geometry.
+/// responding in real time to `OverlayAppearanceConfig`, `ReadingContextSnapshot`, and notch geometry.
 public struct LiveNotchPreviewCard: View {
-    private let previousSentence: String
-    private let currentSentence: String
-    private let nextSentence: String
-    private let currentSentenceNumber: Int
-    private let totalSentences: Int
-    private let fontSize: CGFloat
-    private let panelWidth: CGFloat
-    private let panelHeight: CGFloat
-    private let primaryColumnWidth: CGFloat
-    private let glowLevel: Double
-    private let isGlowEnabled: Bool
-    private let showPreviousContext: Bool
-    private let showNextContext: Bool
+    private let appearance: OverlayAppearanceConfig
+    private let readingContext: ReadingContextSnapshot
     private let hotKeyLabel: String
     private let hasNotch: Bool
     private let isVoiceFollowing: Bool
@@ -24,44 +13,16 @@ public struct LiveNotchPreviewCard: View {
     private let manualPhase: Double?
 
     public init(
-        previousSentence: String = "",
-        currentSentence: String,
-        nextSentence: String,
-        currentSentenceNumber: Int = 1,
-        totalSentences: Int = 6,
-        fontSize: CGFloat,
-        panelWidth: CGFloat,
-        panelHeight: CGFloat = OverlaySizeLimits.defaultHeight,
-        primaryColumnWidth: CGFloat = OverlaySizeLimits.defaultPrimaryColumnWidth,
-        glowLevel: Double = 0.45,
-        isGlowEnabled: Bool = true,
-        glowIntensity: GlowIntensityPreset? = nil,
-        showPreviousContext: Bool = true,
-        showNextContext: Bool = true,
+        appearance: OverlayAppearanceConfig = OverlayAppearanceConfig(),
+        readingContext: ReadingContextSnapshot,
         hotKeyLabel: String = "⌃⇧H",
         hasNotch: Bool = true,
         isVoiceFollowing: Bool,
         isPaused: Bool,
         manualPhase: Double? = nil
     ) {
-        self.previousSentence = previousSentence
-        self.currentSentence = currentSentence
-        self.nextSentence = nextSentence
-        self.currentSentenceNumber = currentSentenceNumber
-        self.totalSentences = totalSentences
-        self.fontSize = fontSize
-        self.panelWidth = panelWidth
-        self.panelHeight = panelHeight
-        self.primaryColumnWidth = primaryColumnWidth
-        if let glowIntensity {
-            self.glowLevel = glowIntensity.multiplier
-            self.isGlowEnabled = glowIntensity != .off
-        } else {
-            self.glowLevel = min(1.0, max(0.0, glowLevel))
-            self.isGlowEnabled = isGlowEnabled
-        }
-        self.showPreviousContext = showPreviousContext
-        self.showNextContext = showNextContext
+        self.appearance = appearance
+        self.readingContext = readingContext
         self.hotKeyLabel = hotKeyLabel
         self.hasNotch = hasNotch
         self.isVoiceFollowing = isVoiceFollowing
@@ -70,7 +31,7 @@ public struct LiveNotchPreviewCard: View {
     }
 
     private var effectiveGlow: Double {
-        isGlowEnabled ? glowLevel : 0.0
+        appearance.glow.effectiveMultiplier
     }
 
     private var isActivelyFollowing: Bool {
@@ -94,14 +55,15 @@ public struct LiveNotchPreviewCard: View {
     }
 
     private var glowStatusText: String {
-        if effectiveGlow <= 0.005 {
+        if effectiveGlow <= GlowConfiguration.offThreshold {
             return "發光關閉"
         }
         return "發光 \(Int((effectiveGlow * 100).rounded()))%"
     }
 
     private var fontRatio: CGFloat {
-        min(1.0, max(0.0, (fontSize - 16.0) / 20.0))
+        let span = max(1.0, OverlaySizeLimits.maxFontSize - OverlaySizeLimits.minFontSize)
+        return min(1.0, max(0.0, (appearance.fontSize - OverlaySizeLimits.minFontSize) / span))
     }
 
     private var scaledCurrentFontSize: CGFloat {
@@ -114,7 +76,7 @@ public struct LiveNotchPreviewCard: View {
 
     private func resolvedPreviewWidth(for viewportWidth: CGFloat) -> CGFloat {
         let span = max(1.0, OverlaySizeLimits.maxWidth - OverlaySizeLimits.minWidth)
-        let widthRatio = min(1.0, max(0.0, (panelWidth - OverlaySizeLimits.minWidth) / span))
+        let widthRatio = min(1.0, max(0.0, (appearance.panelWidth - OverlaySizeLimits.minWidth) / span))
         let desired = 172.0 + widthRatio * 212.0
         let maxAllowed = max(172.0, viewportWidth - 20.0)
         return min(desired, maxAllowed)
@@ -122,13 +84,16 @@ public struct LiveNotchPreviewCard: View {
 
     private var resolvedPreviewHeight: CGFloat {
         let span = max(1.0, OverlaySizeLimits.maxHeight - OverlaySizeLimits.minHeight)
-        let heightRatio = min(1.0, max(0.0, (panelHeight - OverlaySizeLimits.minHeight) / span))
+        let heightRatio = min(1.0, max(0.0, (appearance.panelHeight - OverlaySizeLimits.minHeight) / span))
         return 52.0 + heightRatio * 56.0
     }
 
     private var formattedCounter: String {
-        let total = max(1, totalSentences)
-        let current = min(max(1, currentSentenceNumber), total)
+        if readingContext.isEmpty {
+            return "00 / 00"
+        }
+        let total = max(1, readingContext.totalCount)
+        let current = min(max(1, readingContext.displayNumber), total)
         return String(format: "%02d / %02d", current, total)
     }
 
@@ -161,7 +126,7 @@ public struct LiveNotchPreviewCard: View {
                 Text("·")
                     .foregroundStyle(Color.white.opacity(0.28))
                 Text(glowStatusText)
-                    .foregroundStyle(effectiveGlow <= 0.005 ? Color.white.opacity(0.45) : statusAccent)
+                    .foregroundStyle(effectiveGlow <= GlowConfiguration.offThreshold ? Color.white.opacity(0.45) : statusAccent)
             }
             .font(ObsidianGlassFont.slashedZeroMono(size: 10.5, weight: .medium))
             .padding(.horizontal, 9)
@@ -251,7 +216,7 @@ public struct LiveNotchPreviewCard: View {
                         ),
                         fillColor: .black,
                         glowIntensity: effectiveGlow,
-                        isActive: effectiveGlow > 0.005,
+                        isActive: effectiveGlow > GlowConfiguration.offThreshold,
                         manualPhase: manualPhase ?? (isActivelyFollowing ? nil : 0.08),
                         showTopSheen: true,
                         glowBleedPadding: 40
@@ -270,12 +235,7 @@ public struct LiveNotchPreviewCard: View {
                             .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .top)))
                     }
                 }
-                .animation(.easeOut(duration: 0.14), value: fontSize)
-                .animation(.easeOut(duration: 0.14), value: panelWidth)
-                .animation(.easeOut(duration: 0.14), value: panelHeight)
-                .animation(.easeOut(duration: 0.14), value: primaryColumnWidth)
-                .animation(.easeOut(duration: 0.14), value: showPreviousContext)
-                .animation(.easeOut(duration: 0.14), value: showNextContext)
+                .animation(.easeOut(duration: 0.14), value: appearance)
                 .animation(.spring(response: 0.30, dampingFraction: 0.85), value: hasNotch)
             }
         }
@@ -354,15 +314,17 @@ public struct LiveNotchPreviewCard: View {
     private func readingStage(previewWidth: CGFloat) -> some View {
         let sidePadding: CGFloat = hasNotch ? 13 : 11
         let stageWidth = max(120, previewWidth - sidePadding * 2)
-        let realStageWidth = max(180, panelWidth - 48.0)
+        let realStageWidth = max(180, appearance.panelWidth - 48.0)
+        let showLeft = appearance.context.showPreviousContext
+        let showRight = appearance.context.showNextContext
         let realLayout = OverlayColumnLayout.compute(
             stageWidth: realStageWidth,
-            preferredCenterWidth: primaryColumnWidth,
-            showPreviousContext: showPreviousContext,
-            showNextContext: showNextContext,
+            preferredCenterWidth: appearance.primaryColumnWidth,
+            showPreviousContext: showLeft,
+            showNextContext: showRight,
             dividerSlotWidth: 20.5
         )
-        let dividerCount = (showPreviousContext ? 1 : 0) + (showNextContext ? 1 : 0)
+        let dividerCount = (showLeft ? 1 : 0) + (showRight ? 1 : 0)
         let miniDividerSlot: CGFloat = 8.5
         let realContentSum = max(1.0, realStageWidth - CGFloat(dividerCount) * 20.5)
         let previewContentSum = max(90.0, stageWidth - CGFloat(dividerCount) * miniDividerSlot)
@@ -380,7 +342,7 @@ public struct LiveNotchPreviewCard: View {
                     .frame(width: leadingEmptyW, height: 1)
             }
 
-            if showPreviousContext {
+            if showLeft {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("上一句")
                         .font(.system(size: 5.2, weight: .semibold))
@@ -401,10 +363,10 @@ public struct LiveNotchPreviewCard: View {
                 .font(.system(size: scaledCurrentFontSize, weight: .semibold))
                 .foregroundStyle(ObsidianGlassPalette.emissiveIce.opacity(0.96))
                 .multilineTextAlignment(.center)
-                .lineLimit(showPreviousContext || showNextContext ? 2 : 3)
+                .lineLimit(showLeft || showRight ? 2 : 3)
                 .frame(width: centerW, alignment: .center)
 
-            if showNextContext {
+            if showRight {
                 miniHairline
                     .padding(.horizontal, 4)
 
@@ -461,7 +423,7 @@ public struct LiveNotchPreviewCard: View {
 
     private var footerRow: some View {
         HStack {
-            Text("字級 \(Int(fontSize)) pt · 主稿 \(Int(primaryColumnWidth)) px · 視窗 \(Int(panelWidth))×\(Int(panelHeight))")
+            Text("字級 \(Int(appearance.fontSize)) pt · 主稿 \(Int(appearance.primaryColumnWidth)) px · 視窗 \(Int(appearance.panelWidth))×\(Int(appearance.panelHeight))")
                 .font(ObsidianGlassFont.slashedZeroMono(size: 10.0, weight: .medium))
                 .foregroundStyle(ObsidianGlassPalette.emissiveSilver.opacity(0.62))
                 .lineLimit(1)
@@ -474,22 +436,32 @@ public struct LiveNotchPreviewCard: View {
     }
 
     private var displayPreviousSentence: String {
-        let trimmed = previousSentence.trimmingCharacters(in: .whitespacesAndNewlines)
+        if readingContext.isEmpty {
+            return "—"
+        }
+        let trimmed = readingContext.previousText.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? "—" : trimmed
     }
 
     private var displayCurrentSentence: String {
-        let trimmed = currentSentence.trimmingCharacters(in: .whitespacesAndNewlines)
+        if readingContext.isEmpty {
+            return "請先輸入講稿內容"
+        }
+        if readingContext.isCompleted {
+            return "稿件已讀完"
+        }
+        let trimmed = readingContext.currentText.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? "調整外觀設定時，預覽會即時同步變化。" : trimmed
     }
 
     private var displayNextSentence: String {
-        let trimmed = nextSentence.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmed.isEmpty {
-            return trimmed
+        if readingContext.isEmpty {
+            return "下一句預告"
         }
-        return currentSentence.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? "下一句預告"
-            : "（最後一句）"
+        if readingContext.isCompleted {
+            return ""
+        }
+        let trimmed = readingContext.nextText.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "（最後一句）" : trimmed
     }
 }

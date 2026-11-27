@@ -102,7 +102,7 @@ public final class AppleSpeechEngine {
             }
             initialConverter.downmix = true
 
-            let uniqueHints = Self.sanitizeHints(contextualHints)
+            let uniqueHints = ContextualHintExtractor.sanitize(contextualHints)
             let context = AnalysisContext()
             if !uniqueHints.isEmpty {
                 context.contextualStrings[.general] = uniqueHints
@@ -186,7 +186,11 @@ public final class AppleSpeechEngine {
                         if Task.isCancelled { break }
                         guard let self, self.sessionGeneration == myGeneration else { break }
 
-                        let segmentID = segmentTracker.segmentID(for: result.range, isFinal: result.isFinal)
+                        let segmentID = segmentTracker.segmentID(
+                            startSeconds: result.range.start.seconds,
+                            durationSeconds: result.range.duration.seconds,
+                            isFinal: result.isFinal
+                        )
                         let plain = String(result.text.characters)
                             .trimmingCharacters(in: .whitespacesAndNewlines)
                         guard !plain.isEmpty else { continue }
@@ -358,62 +362,6 @@ public final class AppleSpeechEngine {
         guard state != newState else { return }
         state = newState
         onStateChange?(newState)
-    }
-
-    private static func sanitizeHints(_ rawHints: [String], maxCount: Int = 100) -> [String] {
-        var seen = Set<String>()
-        var result: [String] = []
-        result.reserveCapacity(min(rawHints.count, maxCount))
-
-        for hint in rawHints {
-            let trimmed = hint.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty, seen.insert(trimmed).inserted else {
-                continue
-            }
-            result.append(trimmed)
-            if result.count >= maxCount {
-                break
-            }
-        }
-        return result
-    }
-}
-
-/// Assigns stable utterance segment IDs across volatile updates whose `range.start`
-/// can shift forward when `SpeechTranscriber` trims leading silence upon finalization.
-struct UtteranceSegmentTracker: Sendable {
-    private var nextSequenceNumber: Int = 0
-    private var activeSegmentID: String?
-    private var activeRangeStart: TimeInterval = 0
-    private var activeRangeEnd: TimeInterval = 0
-
-    mutating func segmentID(for range: CMTimeRange, isFinal: Bool) -> String {
-        let startRaw = range.start.seconds
-        let durationRaw = range.duration.seconds
-        let start = (startRaw.isFinite && startRaw >= 0) ? startRaw : activeRangeStart
-        let duration = (durationRaw.isFinite && durationRaw >= 0) ? durationRaw : 0
-        let end = start + duration
-
-        let resolvedID: String
-        if let currentID = activeSegmentID,
-           start >= activeRangeStart - 0.50,
-           start <= activeRangeEnd + 0.35 {
-            resolvedID = currentID
-            activeRangeStart = min(activeRangeStart, start)
-            activeRangeEnd = max(activeRangeEnd, end)
-        } else {
-            nextSequenceNumber += 1
-            let bucket = (startRaw.isFinite && startRaw >= 0) ? Int((start * 10).rounded()) : nextSequenceNumber
-            resolvedID = "seg-\(nextSequenceNumber)-\(bucket)"
-            activeSegmentID = resolvedID
-            activeRangeStart = start
-            activeRangeEnd = end
-        }
-
-        if isFinal {
-            activeSegmentID = nil
-        }
-        return resolvedID
     }
 }
 

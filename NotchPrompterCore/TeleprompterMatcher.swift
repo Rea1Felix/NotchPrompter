@@ -95,21 +95,11 @@ public final class TeleprompterMatcher {
         let initialIndex = currentIndex
 
         if isLocked || (epoch != nil && epoch != sessionEpoch) {
-            return MatchDecision(
-                previousIndex: initialIndex,
-                currentIndex: currentIndex,
-                isCompleted: isCompleted,
-                action: .stay(reason: .pausedOrLocked)
-            )
+            return stayDecision(from: initialIndex, reason: .pausedOrLocked)
         }
 
         if sentences.isEmpty {
-            return MatchDecision(
-                previousIndex: initialIndex,
-                currentIndex: currentIndex,
-                isCompleted: isCompleted,
-                action: .stay(reason: .emptyScript)
-            )
+            return stayDecision(from: initialIndex, reason: .emptyScript)
         }
 
         if isCompleted {
@@ -121,19 +111,14 @@ public final class TeleprompterMatcher {
             )
         }
 
-        let allTokens = Self.canonicalizeMatchingTokens(TextNormalizer.normalizeToTokens(update.text))
+        let allTokens = SpokenTokenCanonicalizer.canonicalize(TextNormalizer.normalizeToTokens(update.text))
         let prefixAlignment = alignConsumedPrefix(segmentID: update.segmentID, tokens: allTokens)
         var consumedCountInAllTokens = prefixAlignment.consumedEndIndex
         var remainingDelta = Array(allTokens[consumedCountInAllTokens...])
 
         if remainingDelta.isEmpty {
             let reason: StayReason = prefixAlignment.hadConsumedPrefix ? .alreadyConsumedSegment : .insufficientInput
-            return MatchDecision(
-                previousIndex: initialIndex,
-                currentIndex: currentIndex,
-                isCompleted: isCompleted,
-                action: .stay(reason: reason)
-            )
+            return stayDecision(from: initialIndex, reason: reason)
         }
 
         var advances = 0
@@ -146,25 +131,25 @@ public final class TeleprompterMatcher {
 
             let currSentence = sentences[currentIndex]
             let currTokens = canonicalTokens(for: currSentence)
-            let currScore = align(pattern: currTokens, stream: evalStream)
+            let currScore = SequenceAligner.align(pattern: currTokens, stream: evalStream)
 
-            let prevScore: AlignmentScore
+            let prevScore: SequenceAligner.AlignmentScore
             let prevTokens: [String]?
             if currentIndex > 0 {
                 let prev = canonicalTokens(for: sentences[currentIndex - 1])
                 prevTokens = prev
-                prevScore = align(pattern: prev, stream: evalStream)
+                prevScore = SequenceAligner.align(pattern: prev, stream: evalStream)
             } else {
                 prevTokens = nil
                 prevScore = .zero
             }
 
             let maxLookahead = min(currentIndex + max(0, configuration.lookaheadWindow), sentences.count - 1)
-            var upcomingCandidates: [(index: Int, tokenCount: Int, score: AlignmentScore)] = []
+            var upcomingCandidates: [(index: Int, tokenCount: Int, score: SequenceAligner.AlignmentScore)] = []
             if currentIndex + 1 <= maxLookahead {
                 for j in (currentIndex + 1)...maxLookahead {
                     let candidateTokens = canonicalTokens(for: sentences[j])
-                    let score = align(pattern: candidateTokens, stream: evalStream)
+                    let score = SequenceAligner.align(pattern: candidateTokens, stream: evalStream)
                     upcomingCandidates.append((j, candidateTokens.count, score))
                 }
             }
@@ -193,12 +178,7 @@ public final class TeleprompterMatcher {
                 } else if consumedDelta == 0 && update.isFinal {
                     consumedPrefixBySegmentID[update.segmentID] = allTokens
                 }
-                return MatchDecision(
-                    previousIndex: initialIndex,
-                    currentIndex: currentIndex,
-                    isCompleted: isCompleted,
-                    action: .stay(reason: .repeatedPreviousSentence)
-                )
+                return stayDecision(from: initialIndex, reason: .repeatedPreviousSentence)
             }
 
             // 6. Current sentence completion
@@ -243,7 +223,7 @@ public final class TeleprompterMatcher {
                     )
                     if searchStart < evalStream.count {
                         let tailSlice = Array(evalStream[searchStart...])
-                        let prefixScore = align(pattern: nextPrefix, stream: tailSlice)
+                        let prefixScore = SequenceAligner.align(pattern: nextPrefix, stream: tailSlice)
                         let absoluteStart = searchStart + prefixScore.streamStartIndex
                         let absoluteEnd = searchStart + prefixScore.streamEndIndex
                         let requiredMatches = min(3, nextTokens.count)
@@ -372,15 +352,23 @@ public final class TeleprompterMatcher {
             )
         }
 
-        return MatchDecision(
-            previousIndex: initialIndex,
+        return stayDecision(from: initialIndex, reason: finalStayReason)
+    }
+
+    // MARK: - Helpers
+
+    private func stayDecision(from previousIndex: Int, reason: StayReason) -> MatchDecision {
+        MatchDecision(
+            previousIndex: previousIndex,
             currentIndex: currentIndex,
             isCompleted: isCompleted,
-            action: .stay(reason: finalStayReason)
+            action: .stay(reason: reason)
         )
     }
 
-    // MARK: - Buffer & Watermark Helpers
+    private func canonicalTokens(for sentence: ScriptSentence) -> [String] {
+        SpokenTokenCanonicalizer.canonicalize(sentence.normalizedTokens)
+    }
 
     private func appendFinalizedTokens(_ tokens: [String]) {
         guard !tokens.isEmpty else { return }
@@ -390,366 +378,6 @@ public final class TeleprompterMatcher {
         if unconsumedFinalizedTokens.count > maxBuffer {
             unconsumedFinalizedTokens = Array(unconsumedFinalizedTokens.suffix(maxBuffer))
         }
-    }
-
-    private func canonicalTokens(for sentence: ScriptSentence) -> [String] {
-        Self.canonicalizeMatchingTokens(sentence.normalizedTokens)
-    }
-
-    private static func canonicalizeMatchingTokens(_ tokens: [String]) -> [String] {
-        guard !tokens.isEmpty else { return [] }
-
-        // Pass 1: expand contractions and common English spoken forms.
-        var expanded: [String] = []
-        expanded.reserveCapacity(tokens.count + 4)
-
-        var idx = 0
-        while idx < tokens.count {
-            let current = tokens[idx]
-            if idx + 1 < tokens.count {
-                let next = tokens[idx + 1]
-                if let pairExpansion = twoTokenExpansion(current, next) {
-                    expanded.append(contentsOf: pairExpansion)
-                    idx += 2
-                    continue
-                }
-            }
-            if let singleExpansion = singleTokenExpansion(current) {
-                expanded.append(contentsOf: singleExpansion)
-            } else {
-                expanded.append(current)
-            }
-            idx += 1
-        }
-
-        // Pass 2: convert English number words & ordinals to canonical Arabic digit strings,
-        // merge multi-word numbers ("twenty eight" -> "28", "one hundred" -> "100"),
-        // and strip spoken decimal "point" between numeric tokens ("one point five" -> "1", "5").
-        var result: [String] = []
-        result.reserveCapacity(expanded.count)
-
-        var i = 0
-        while i < expanded.count {
-            let token = expanded[i]
-
-            if token == "point",
-               !result.isEmpty,
-               isPureASCIIDigits(result[result.count - 1]),
-               i + 1 < expanded.count,
-               numericOrOrdinalToken(expanded[i + 1]) != nil {
-                i += 1
-                continue
-            }
-
-            if let ordinalDigit = ordinalNumberToken(token) {
-                result.append(ordinalDigit)
-                i += 1
-                continue
-            }
-
-            // Merge comma-separated thousands like "2,000" -> ["2", "000"] into "2000".
-            if isPureASCIIDigits(token),
-               let headVal = Int(token),
-               headVal >= 1 && headVal <= 999,
-               i + 1 < expanded.count,
-               expanded[i + 1] == "000",
-               (result.isEmpty || !isPureASCIIDigits(result[result.count - 1])) {
-                result.append("\(headVal * 1000)")
-                i += 2
-                continue
-            }
-
-            if let parsed = parseCompoundEnglishNumber(expanded, startIndex: i, allowMultiplierMerge: result.isEmpty || !isPureASCIIDigits(result[result.count - 1])) {
-                result.append(parsed.value)
-                i = parsed.nextIndex
-                continue
-            }
-
-            result.append(token)
-            i += 1
-        }
-
-        return result
-    }
-
-    private static func twoTokenExpansion(_ first: String, _ second: String) -> [String]? {
-        switch (first, second) {
-        case ("i", "m"): return ["i", "am"]
-        case ("it", "s"): return ["it", "is"]
-        case ("that", "s"): return ["that", "is"]
-        case ("what", "s"): return ["what", "is"]
-        case ("who", "s"): return ["who", "is"]
-        case ("where", "s"): return ["where", "is"]
-        case ("when", "s"): return ["when", "is"]
-        case ("why", "s"): return ["why", "is"]
-        case ("how", "s"): return ["how", "is"]
-        case ("there", "s"): return ["there", "is"]
-        case ("here", "s"): return ["here", "is"]
-        case ("he", "s"): return ["he", "is"]
-        case ("she", "s"): return ["she", "is"]
-        case ("i", "ve"): return ["i", "have"]
-        case ("you", "ve"): return ["you", "have"]
-        case ("we", "ve"): return ["we", "have"]
-        case ("they", "ve"): return ["they", "have"]
-        case ("i", "d"): return ["i", "would"]
-        case ("you", "d"): return ["you", "would"]
-        case ("we", "d"): return ["we", "would"]
-        case ("they", "d"): return ["they", "would"]
-        case ("he", "d"): return ["he", "would"]
-        case ("she", "d"): return ["she", "would"]
-        case ("i", "ll"): return ["i", "will"]
-        case ("you", "ll"): return ["you", "will"]
-        case ("we", "ll"): return ["we", "will"]
-        case ("they", "ll"): return ["they", "will"]
-        case ("he", "ll"): return ["he", "will"]
-        case ("she", "ll"): return ["she", "will"]
-        case ("it", "ll"): return ["it", "will"]
-        case ("that", "ll"): return ["that", "will"]
-        case ("don", "t"): return ["do", "not"]
-        case ("can", "t"): return ["can", "not"]
-        case ("won", "t"): return ["will", "not"]
-        case ("we", "re"): return ["we", "are"]
-        case ("they", "re"): return ["they", "are"]
-        case ("you", "re"): return ["you", "are"]
-        case ("isn", "t"): return ["is", "not"]
-        case ("doesn", "t"): return ["does", "not"]
-        case ("didn", "t"): return ["did", "not"]
-        case ("haven", "t"): return ["have", "not"]
-        case ("hasn", "t"): return ["has", "not"]
-        case ("hadn", "t"): return ["had", "not"]
-        case ("aren", "t"): return ["are", "not"]
-        case ("wasn", "t"): return ["was", "not"]
-        case ("weren", "t"): return ["were", "not"]
-        case ("wouldn", "t"): return ["would", "not"]
-        case ("couldn", "t"): return ["could", "not"]
-        case ("shouldn", "t"): return ["should", "not"]
-        case ("mustn", "t"): return ["must", "not"]
-        case ("let", "s"): return ["let", "us"]
-        case ("per", "cent"): return ["percent"]
-        case ("u", "s"): return ["us"]
-        case ("u", "k"): return ["uk"]
-        default: return nil
-        }
-    }
-
-    private static func singleTokenExpansion(_ token: String) -> [String]? {
-        switch token {
-        case "cannot": return ["can", "not"]
-        case "im": return ["i", "am"]
-        case "ive": return ["i", "have"]
-        case "thats": return ["that", "is"]
-        case "whats": return ["what", "is"]
-        case "theres": return ["there", "is"]
-        case "heres": return ["here", "is"]
-        case "dont": return ["do", "not"]
-        case "cant": return ["can", "not"]
-        case "wont": return ["will", "not"]
-        case "theyre": return ["they", "are"]
-        case "youre": return ["you", "are"]
-        case "isnt": return ["is", "not"]
-        case "doesnt": return ["does", "not"]
-        case "didnt": return ["did", "not"]
-        case "havent": return ["have", "not"]
-        case "hasnt": return ["has", "not"]
-        case "hadnt": return ["had", "not"]
-        case "arent": return ["are", "not"]
-        case "wasnt": return ["was", "not"]
-        case "werent": return ["were", "not"]
-        case "wouldnt": return ["would", "not"]
-        case "couldnt": return ["could", "not"]
-        case "shouldnt": return ["should", "not"]
-        case "lets": return ["let", "us"]
-        default: return nil
-        }
-    }
-
-    private static func ordinalNumberToken(_ token: String) -> String? {
-        switch token {
-        case "first", "1st": return "1"
-        case "second", "2nd": return "2"
-        case "third", "3rd": return "3"
-        case "fourth", "4th": return "4"
-        case "fifth", "5th": return "5"
-        default: return nil
-        }
-    }
-
-    private static func englishOnesOrTeens(_ token: String) -> Int? {
-        switch token {
-        case "zero": return 0
-        case "one": return 1
-        case "two": return 2
-        case "three": return 3
-        case "four": return 4
-        case "five": return 5
-        case "six": return 6
-        case "seven": return 7
-        case "eight": return 8
-        case "nine": return 9
-        case "ten": return 10
-        case "eleven": return 11
-        case "twelve": return 12
-        case "thirteen": return 13
-        case "fourteen": return 14
-        case "fifteen": return 15
-        case "sixteen": return 16
-        case "seventeen": return 17
-        case "eighteen": return 18
-        case "nineteen": return 19
-        default: return nil
-        }
-    }
-
-    private static func englishTens(_ token: String) -> Int? {
-        switch token {
-        case "twenty": return 20
-        case "thirty": return 30
-        case "forty": return 40
-        case "fifty": return 50
-        case "sixty": return 60
-        case "seventy": return 70
-        case "eighty": return 80
-        case "ninety": return 90
-        default: return nil
-        }
-    }
-
-    private static func numericOrOrdinalToken(_ token: String) -> String? {
-        if isPureASCIIDigits(token) { return token }
-        if let ord = ordinalNumberToken(token) { return ord }
-        if let v = englishOnesOrTeens(token) { return String(v) }
-        if let v = englishTens(token) { return String(v) }
-        if token == "hundred" { return "100" }
-        if token == "thousand" { return "1000" }
-        if token == "million" { return "1000000" }
-        return nil
-    }
-
-    private static func isPureASCIIDigits(_ token: String) -> Bool {
-        guard !token.isEmpty else { return false }
-        for scalar in token.unicodeScalars {
-            if scalar.value < 0x30 || scalar.value > 0x39 {
-                return false
-            }
-        }
-        return true
-    }
-
-    private static func parseCompoundEnglishNumber(
-        _ tokens: [String],
-        startIndex: Int,
-        allowMultiplierMerge: Bool
-    ) -> (value: String, nextIndex: Int)? {
-        let first = tokens[startIndex]
-
-        if first == "million" {
-            return ("1000000", startIndex + 1)
-        }
-        if first == "thousand" {
-            return ("1000", startIndex + 1)
-        }
-
-        guard let small = parseSubThousand(tokens, startIndex: startIndex) else {
-            return nil
-        }
-
-        if allowMultiplierMerge,
-           small.value >= 1 && small.value <= 999,
-           small.nextIndex < tokens.count,
-           tokens[small.nextIndex] == "thousand" {
-            var afterThousand = small.nextIndex + 1
-            var total = small.value * 1000
-            if afterThousand < tokens.count && tokens[afterThousand] == "and",
-               afterThousand + 1 < tokens.count,
-               let tail = parseSubThousand(tokens, startIndex: afterThousand + 1) {
-                total += tail.value
-                afterThousand = tail.nextIndex
-            } else if afterThousand < tokens.count,
-                      let tail = parseSubThousand(tokens, startIndex: afterThousand) {
-                total += tail.value
-                afterThousand = tail.nextIndex
-            }
-            return (String(total), afterThousand)
-        }
-
-        return (String(small.value), small.nextIndex)
-    }
-
-    private static func parseSubThousand(
-        _ tokens: [String],
-        startIndex: Int
-    ) -> (value: Int, nextIndex: Int)? {
-        guard startIndex < tokens.count else { return nil }
-        let first = tokens[startIndex]
-
-        if first == "hundred" {
-            var total = 100
-            var idx = startIndex + 1
-            if idx < tokens.count && tokens[idx] == "and",
-               idx + 1 < tokens.count,
-               let tail = parseUnderHundred(tokens, startIndex: idx + 1) {
-                total += tail.value
-                idx = tail.nextIndex
-            } else if idx < tokens.count,
-                      let tail = parseUnderHundred(tokens, startIndex: idx) {
-                total += tail.value
-                idx = tail.nextIndex
-            }
-            return (total, idx)
-        }
-
-        if let head = parseUnderHundred(tokens, startIndex: startIndex) {
-            if head.value >= 1 && head.value <= 9,
-               head.nextIndex < tokens.count,
-               tokens[head.nextIndex] == "hundred" {
-                var total = head.value * 100
-                var idx = head.nextIndex + 1
-                if idx < tokens.count && tokens[idx] == "and",
-                   idx + 1 < tokens.count,
-                   let tail = parseUnderHundred(tokens, startIndex: idx + 1) {
-                    total += tail.value
-                    idx = tail.nextIndex
-                } else if idx < tokens.count,
-                          let tail = parseUnderHundred(tokens, startIndex: idx) {
-                    total += tail.value
-                    idx = tail.nextIndex
-                }
-                return (total, idx)
-            }
-            return head
-        }
-
-        return nil
-    }
-
-    private static func parseUnderHundred(
-        _ tokens: [String],
-        startIndex: Int
-    ) -> (value: Int, nextIndex: Int)? {
-        guard startIndex < tokens.count else { return nil }
-        let first = tokens[startIndex]
-
-        if let tens = englishTens(first) {
-            if startIndex + 1 < tokens.count,
-               let ones = englishOnesOrTeens(tokens[startIndex + 1]),
-               ones >= 1 && ones <= 9 {
-                return (tens + ones, startIndex + 2)
-            }
-            return (tens, startIndex + 1)
-        }
-
-        if let val = englishOnesOrTeens(first) {
-            return (val, startIndex + 1)
-        }
-
-        if isPureASCIIDigits(first), let numeric = Int(first), numeric >= 1 && numeric <= 999 {
-            // Only return pure digits if followed by "hundred" or "thousand" so ordinary digits stay intact.
-            if startIndex + 1 < tokens.count && (tokens[startIndex + 1] == "hundred" || tokens[startIndex + 1] == "thousand") {
-                return (numeric, startIndex + 1)
-            }
-        }
-
-        return nil
     }
 
     private func consumeStreamRange(
@@ -790,14 +418,13 @@ public final class TeleprompterMatcher {
         let n = tokens.count
         let maxAllowedEdits = max(1, m / 5)
 
-        // Levenshtein prefix alignment between consumed[0..<m] and tokens[0..<k]
         var prevRow = [Int](0...n)
         var currRow = [Int](repeating: 0, count: n + 1)
 
         for i in 1...m {
             currRow[0] = i
             for j in 1...n {
-                let cost = tokenSimilarity(consumed[i - 1], tokens[j - 1]) >= 0.80 ? 0 : 1
+                let cost = SequenceAligner.tokenSimilarity(consumed[i - 1], tokens[j - 1]) >= 0.80 ? 0 : 1
                 currRow[j] = min(
                     prevRow[j] + 1,
                     currRow[j - 1] + 1,
@@ -807,7 +434,6 @@ public final class TeleprompterMatcher {
             swap(&prevRow, &currRow)
         }
 
-        // Find best prefix length k >= 1 (or k == 0 only when m == 0) minimizing edit distance.
         var bestK = 0
         var bestDist = Int.max
         for k in 1...n {
@@ -824,16 +450,13 @@ public final class TeleprompterMatcher {
             return PrefixAlignmentResult(consumedEndIndex: bestK, hadConsumedPrefix: true)
         }
 
-        // Unmatched consumed prefix (e.g., segmentID reused after session restart); treat as fresh segment.
         consumedPrefixBySegmentID.removeValue(forKey: segmentID)
         return PrefixAlignmentResult(consumedEndIndex: 0, hadConsumedPrefix: false)
     }
 
-    // MARK: - Sentence Completion Thresholds
-
     private func isCurrentSentenceCompleted(
         tokenCount n: Int,
-        score: AlignmentScore,
+        score: SequenceAligner.AlignmentScore,
         isFinal: Bool
     ) -> Bool {
         guard n > 0 else { return false }
@@ -851,264 +474,5 @@ public final class TeleprompterMatcher {
             let minCoverage = isFinal ? 0.58 : 0.66
             return score.tailAnchorMatched && score.coverage >= minCoverage
         }
-    }
-
-    // MARK: - Semi-Global Alignment
-
-    private struct AlignmentScore {
-        let coverage: Double
-        let matchedCount: Int
-        let tailAnchorMatched: Bool
-        let streamStartIndex: Int
-        let streamEndIndex: Int
-
-        static let zero = AlignmentScore(
-            coverage: 0.0,
-            matchedCount: 0,
-            tailAnchorMatched: false,
-            streamStartIndex: 0,
-            streamEndIndex: 0
-        )
-    }
-
-    private enum BacktrackStep {
-        case start
-        case match(Double)
-        case skipPattern
-        case skipStream
-    }
-
-    private func align(pattern: [String], stream: [String]) -> AlignmentScore {
-        let n = pattern.count
-        let m = stream.count
-        guard n > 0, m > 0 else { return .zero }
-
-        let delPenalty = 0.15
-        let insPenalty = 0.25
-
-        var dp = [[Double]](repeating: [Double](repeating: 0.0, count: m + 1), count: n + 1)
-        var back = [[BacktrackStep]](repeating: [BacktrackStep](repeating: .start, count: m + 1), count: n + 1)
-
-        // Leading stream tokens can be skipped at zero cost.
-        for j in 0...m {
-            dp[0][j] = 0.0
-            back[0][j] = .start
-        }
-
-        for i in 1...n {
-            dp[i][0] = dp[i - 1][0] - delPenalty
-            back[i][0] = .skipPattern
-
-            for j in 1...m {
-                var bestScore = dp[i - 1][j] - delPenalty
-                var bestStep: BacktrackStep = .skipPattern
-
-                let sim = tokenSimilarity(pattern[i - 1], stream[j - 1])
-                if sim > 0 {
-                    let matchScore = dp[i - 1][j - 1] + sim
-                    if matchScore >= bestScore - 1e-9 {
-                        bestScore = matchScore
-                        bestStep = .match(sim)
-                    }
-                }
-
-                // Only penalize/skip stream tokens mid-pattern so trailing tokens aren't swallowed.
-                if i < n {
-                    let skipStreamScore = dp[i][j - 1] - insPenalty
-                    if skipStreamScore > bestScore + 1e-9 {
-                        bestScore = skipStreamScore
-                        bestStep = .skipStream
-                    }
-                }
-
-                dp[i][j] = bestScore
-                back[i][j] = bestStep
-            }
-        }
-
-        var bestJ = 0
-        var bestTotal = dp[n][0]
-        if m >= 1 {
-            for j in 1...m {
-                if dp[n][j] > bestTotal + 1e-9 {
-                    bestTotal = dp[n][j]
-                    bestJ = j
-                }
-            }
-        }
-
-        var matchedSim = [Double](repeating: 0.0, count: n)
-        var i = n
-        var j = bestJ
-        var firstMatchedStreamIndex: Int?
-        var lastMatchedStreamEndIndex: Int?
-
-        while i > 0 {
-            switch back[i][j] {
-            case .match(let sim):
-                matchedSim[i - 1] = sim
-                if lastMatchedStreamEndIndex == nil {
-                    lastMatchedStreamEndIndex = j
-                }
-                firstMatchedStreamIndex = j - 1
-                i -= 1
-                j -= 1
-            case .skipPattern:
-                i -= 1
-            case .skipStream:
-                j -= 1
-            case .start:
-                i = 0
-            }
-        }
-
-        var matchedScore = 0.0
-        var matchedCount = 0
-        for sim in matchedSim where sim > 0 {
-            matchedScore += sim
-            matchedCount += 1
-        }
-
-        guard matchedCount > 0 else { return .zero }
-
-        let coverage = matchedScore / Double(n)
-        let tailAnchorMatched = computeTailAnchorMatched(matchedSim: matchedSim, coverage: coverage)
-        let startIndex = firstMatchedStreamIndex ?? 0
-        let endIndex = lastMatchedStreamEndIndex ?? bestJ
-
-        return AlignmentScore(
-            coverage: coverage,
-            matchedCount: matchedCount,
-            tailAnchorMatched: tailAnchorMatched,
-            streamStartIndex: startIndex,
-            streamEndIndex: endIndex
-        )
-    }
-
-    private func computeTailAnchorMatched(matchedSim: [Double], coverage: Double) -> Bool {
-        let n = matchedSim.count
-        guard n > 0 else { return false }
-        if n <= 2 {
-            return matchedSim[n - 1] > 0
-        }
-
-        let tailSize: Int
-        let requiredTailMatches: Int
-        if n >= 8 {
-            tailSize = min(4, max(2, n / 3))
-            if n >= 12 && coverage >= 0.72 {
-                requiredTailMatches = 1
-            } else {
-                requiredTailMatches = max(1, tailSize - 2)
-            }
-        } else {
-            tailSize = min(3, max(1, n / 3))
-            requiredTailMatches = max(1, tailSize - 1)
-        }
-
-        var tailMatches = 0
-        for idx in (n - tailSize)..<n {
-            if matchedSim[idx] > 0 {
-                tailMatches += 1
-            }
-        }
-        return tailMatches >= requiredTailMatches
-    }
-
-    // MARK: - Token Similarity
-
-    private func tokenSimilarity(_ lhs: String, _ rhs: String) -> Double {
-        if lhs == rhs {
-            return 1.0
-        }
-
-        if let leftDigit = canonicalDigit(for: lhs), let rightDigit = canonicalDigit(for: rhs), leftDigit == rightDigit {
-            return 0.95
-        }
-
-        guard isASCIIAlphanumericToken(lhs), isASCIIAlphanumericToken(rhs) else {
-            return 0.0
-        }
-
-        let minLen = min(lhs.count, rhs.count)
-        guard minLen >= 5 else { return 0.0 }
-
-        let maxAllowedDistance = minLen >= 8 ? 2 : 1
-        let distance = boundedLevenshtein(lhs, rhs, maxDistance: maxAllowedDistance)
-        guard let distance else { return 0.0 }
-
-        if distance <= 1 {
-            return 0.85
-        }
-        if distance <= 2 && minLen >= 8 {
-            return 0.80
-        }
-        return 0.0
-    }
-
-    private func canonicalDigit(for token: String) -> Character? {
-        switch token {
-        case "0", "零", "〇": return "0"
-        case "1", "一": return "1"
-        case "2", "二", "兩", "两": return "2"
-        case "3", "三": return "3"
-        case "4", "四": return "4"
-        case "5", "五": return "5"
-        case "6", "六": return "6"
-        case "7", "七": return "7"
-        case "8", "八": return "8"
-        case "9", "九": return "9"
-        default: return nil
-        }
-    }
-
-    private func isASCIIAlphanumericToken(_ token: String) -> Bool {
-        guard !token.isEmpty else { return false }
-        for scalar in token.unicodeScalars {
-            let v = scalar.value
-            let isLower = v >= 0x61 && v <= 0x7A
-            let isUpper = v >= 0x41 && v <= 0x5A
-            let isDigit = v >= 0x30 && v <= 0x39
-            if !(isLower || isUpper || isDigit) {
-                return false
-            }
-        }
-        return true
-    }
-
-    private func boundedLevenshtein(_ lhs: String, _ rhs: String, maxDistance: Int) -> Int? {
-        let a = Array(lhs.unicodeScalars)
-        let b = Array(rhs.unicodeScalars)
-        let n = a.count
-        let m = b.count
-        if abs(n - m) > maxDistance { return nil }
-        if n == 0 { return m <= maxDistance ? m : nil }
-        if m == 0 { return n <= maxDistance ? n : nil }
-
-        var prev = [Int](0...m)
-        var curr = [Int](repeating: 0, count: m + 1)
-
-        for i in 1...n {
-            curr[0] = i
-            var rowMin = curr[0]
-            for j in 1...m {
-                let cost = a[i - 1] == b[j - 1] ? 0 : 1
-                let val = min(
-                    prev[j] + 1,
-                    curr[j - 1] + 1,
-                    prev[j - 1] + cost
-                )
-                curr[j] = val
-                if val < rowMin {
-                    rowMin = val
-                }
-            }
-            if rowMin > maxDistance {
-                return nil
-            }
-            swap(&prev, &curr)
-        }
-
-        return prev[m] <= maxDistance ? prev[m] : nil
     }
 }

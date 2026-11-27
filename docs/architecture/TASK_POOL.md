@@ -3,18 +3,18 @@
 Status Legend: `[ ]` Pending · `[/]` In Progress · `[x]` Done · `[?]` Deferred (Needs Product Decision)
 
 ## Wave 1 — Core Domain SSOT, Deep Modules & Legacy Deletion
-- [ ] **T-01**: Delete dead v1 placement APIs (`defaultPanelFrame`, `resizedFrameKeepingTopAnchor`, `NotchPlacementResult`), unify `defaultGlowBleed = 40`, and add `GlowBleedInsets.expand(_:)` / `inset(_:)`.
-- [ ] **T-02**: Introduce `GlowConfiguration`, `OverlayAppearanceConfig`, `ReadingContextSnapshot`, and `OverlaySizeLimits` font bounds in `NotchPrompterCore/Models.swift`; delete `GlowIntensityPreset` and legacy sync code.
-- [ ] **T-03**: Extract `SpokenTokenCanonicalizer.swift` and `SequenceAligner.swift` from `TeleprompterMatcher.swift` (zero behavioral change).
-- [ ] **T-04**: Move pure `UtteranceSegmentTracker.swift` and `ContextualHintExtractor.swift` into `NotchPrompterCore` and add focused unit tests.
-- [ ] **T-05**: Migrate all callers (`TeleprompterCoordinator`, `PrompterPanelController`, `AppleSpeechEngine`, `PrompterOverlayView`, `LiveNotchPreviewCard`, `MainWindowView`, `project.pbxproj`) in closed loop and verify full build + tests.
+- [x] **T-01**: Delete dead v1 placement APIs (`defaultPanelFrame`, `resizedFrameKeepingTopAnchor`, `NotchPlacementResult`), unify `defaultGlowBleed = 40`, and add `GlowBleedInsets.expand(_:)` / `inset(_:)`.
+- [x] **T-02**: Introduce `GlowConfiguration`, `OverlayAppearanceConfig`, `ReadingContextSnapshot`, and `OverlaySizeLimits` font bounds in `NotchPrompterCore/Models.swift`; delete `GlowIntensityPreset` and legacy sync code.
+- [x] **T-03**: Extract `SpokenTokenCanonicalizer.swift` and `SequenceAligner.swift` from `TeleprompterMatcher.swift` (zero behavioral change).
+- [x] **T-04**: Move pure `UtteranceSegmentTracker.swift` and `ContextualHintExtractor.swift` into `NotchPrompterCore` and add focused unit tests.
+- [x] **T-05**: Migrate all callers (`TeleprompterCoordinator`, `PrompterPanelController`, `AppleSpeechEngine`, `PrompterOverlayView`, `LiveNotchPreviewCard`, `MainWindowView`, `project.pbxproj`) in closed loop and verify full build + tests.
 
 ## Wave 2 — Design System & Metal Shaders SSOT & Modularization
-- [ ] **T-06**: Create canonical `MetalShaderRegistry.swift` loading `default.metallib` once for both `PrismaticGlowBorder` and `LiquidGlassParameterSlider`.
-- [ ] **T-07**: Delete dead code: `NotchFusedShape.sampleContour`/`flattenPath`/`rotateClosedLoopToTopLeftTangent`, `ObsidianGlassStatusPill`, `SpectralLightMap` CPU table duplication, and duplicated timeline/opaque-stack branches in `PrismaticGlowBorder.swift`.
-- [ ] **T-08**: Deduplicate `PrismaticGlow.metal` under-fill/over-fill kernels via shared inline helpers.
-- [ ] **T-09**: Split `ObsidianGlassDesignSystem.swift` into `ObsidianGlassTheme.swift`, `ObsidianGlassContainers.swift`, `ObsidianGlassControls.swift`; delete monolith.
-- [ ] **T-10**: Split `LiquidGlassParameterSlider.swift` into `LiquidGlassSliderPhysics.swift`, `LiquidGlassSliderArtwork.swift`, `LiquidGlassParameterSlider.swift`; reuse `ObsidianGlassFont` & `ObsidianGlassPalette`.
+- [/] **T-06**: Create canonical `MetalShaderRegistry.swift` loading `default.metallib` once for both `PrismaticGlowBorder` and `LiquidGlassParameterSlider`.
+- [/] **T-07**: Delete dead code: `NotchFusedShape.sampleContour`/`flattenPath`/`rotateClosedLoopToTopLeftTangent`, `ObsidianGlassStatusPill`, `SpectralLightMap` CPU table duplication, and duplicated timeline/opaque-stack branches in `PrismaticGlowBorder.swift`.
+- [/] **T-08**: Deduplicate `PrismaticGlow.metal` under-fill/over-fill kernels via shared inline helpers.
+- [/] **T-09**: Split `ObsidianGlassDesignSystem.swift` into `ObsidianGlassTheme.swift`, `ObsidianGlassContainers.swift`, `ObsidianGlassControls.swift`; delete monolith.
+- [/] **T-10**: Split `LiquidGlassParameterSlider.swift` into `LiquidGlassSliderPhysics.swift`, `LiquidGlassSliderArtwork.swift`, `LiquidGlassParameterSlider.swift`; reuse `ObsidianGlassFont` & `ObsidianGlassPalette`.
 
 ## Wave 3 — App State Machine, Speech, AppKit & MainWindow Decomposition
 - [ ] **T-11**: Refactor `TeleprompterCoordinator` with canonical `PrompterSessionState`, extract `SampleScriptPreset.swift`, remove dead `hideOverlayFromHotKey()`, deduplicate download progress, and add injectable protocol seams + unit tests.

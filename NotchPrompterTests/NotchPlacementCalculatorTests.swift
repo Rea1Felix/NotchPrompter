@@ -35,99 +35,6 @@ final class NotchPlacementCalculatorTests: XCTestCase {
         XCTAssertFalse(NotchPlacementCalculator.hasNotch(in: invalidGap))
     }
 
-    func testDefaultPanelFrameWithNotch() {
-        // Asymmetric aux areas to verify center is derived from gap between left.maxX and right.minX.
-        let screen = ScreenGeometry(
-            frame: CGRect(x: 0, y: 0, width: 1512, height: 982),
-            visibleFrame: CGRect(x: 0, y: 40, width: 1512, height: 904),
-            safeAreaTopInset: 38,
-            auxiliaryTopLeftArea: CGRect(x: 0, y: 944, width: 640, height: 38),
-            auxiliaryTopRightArea: CGRect(x: 860, y: 944, width: 652, height: 38),
-            isBuiltIn: true
-        )
-        let result = NotchPlacementCalculator.defaultPanelFrame(
-            for: screen,
-            panelSize: CGSize(width: 560, height: 140),
-            topMargin: 6,
-            horizontalPadding: 12
-        )
-
-        XCTAssertTrue(result.hasNotch)
-        XCTAssertEqual(result.anchorCenterX, 750, accuracy: 0.01)
-        XCTAssertEqual(result.anchorTopY, 938, accuracy: 0.01)
-        XCTAssertEqual(result.panelFrame.midX, 750, accuracy: 0.01)
-        XCTAssertEqual(result.panelFrame.maxY, 938, accuracy: 0.01)
-        XCTAssertEqual(result.panelFrame.size, CGSize(width: 560, height: 140))
-    }
-
-    func testDefaultPanelFrameWithoutNotch() {
-        let external = ScreenGeometry(
-            frame: CGRect(x: 1512, y: 0, width: 1920, height: 1080),
-            visibleFrame: CGRect(x: 1512, y: 0, width: 1920, height: 1055),
-            safeAreaTopInset: 0,
-            auxiliaryTopLeftArea: nil,
-            auxiliaryTopRightArea: nil,
-            isBuiltIn: false
-        )
-        let result = NotchPlacementCalculator.defaultPanelFrame(
-            for: external,
-            panelSize: CGSize(width: 560, height: 140),
-            topMargin: 6,
-            horizontalPadding: 12
-        )
-
-        XCTAssertFalse(result.hasNotch)
-        XCTAssertEqual(result.anchorCenterX, 2472, accuracy: 0.01)
-        XCTAssertEqual(result.anchorTopY, 1049, accuracy: 0.01)
-        XCTAssertEqual(result.panelFrame.midX, 2472, accuracy: 0.01)
-        XCTAssertEqual(result.panelFrame.maxY, 1049, accuracy: 0.01)
-    }
-
-    func testSmallScreenSafetyDoesNotCrash() {
-        let tinyScreen = ScreenGeometry(
-            frame: CGRect(x: 0, y: 0, width: 400, height: 300),
-            visibleFrame: CGRect(x: 0, y: 0, width: 400, height: 275),
-            safeAreaTopInset: 0,
-            auxiliaryTopLeftArea: nil,
-            auxiliaryTopRightArea: nil,
-            isBuiltIn: true
-        )
-        let result = NotchPlacementCalculator.defaultPanelFrame(
-            for: tinyScreen,
-            panelSize: CGSize(width: 560, height: 320),
-            topMargin: 6,
-            horizontalPadding: 12
-        )
-
-        XCTAssertEqual(result.panelFrame.midX, 200, accuracy: 0.01)
-        XCTAssertEqual(result.panelFrame.size, CGSize(width: 560, height: 320))
-    }
-
-    func testResizedFrameKeepingTopAnchorAndCenter() {
-        let visible = CGRect(x: 0, y: 0, width: 1512, height: 944)
-        let initial = CGRect(x: 476, y: 798, width: 560, height: 140) // maxY = 938 (6pt below menu bar)
-
-        let taller = NotchPlacementCalculator.resizedFrameKeepingTopAnchor(
-            currentFrame: initial,
-            newSize: CGSize(width: 560, height: 200),
-            within: visible,
-            padding: 12
-        )
-        XCTAssertEqual(taller.maxY, 938, accuracy: 0.01)
-        XCTAssertEqual(taller.midX, 756, accuracy: 0.01)
-        XCTAssertEqual(taller.minY, 738, accuracy: 0.01)
-
-        let shorter = NotchPlacementCalculator.resizedFrameKeepingTopAnchor(
-            currentFrame: taller,
-            newSize: CGSize(width: 600, height: 110),
-            within: visible,
-            padding: 12
-        )
-        XCTAssertEqual(shorter.maxY, 938, accuracy: 0.01)
-        XCTAssertEqual(shorter.midX, 756, accuracy: 0.01)
-        XCTAssertEqual(shorter.width, 600, accuracy: 0.01)
-    }
-
     func testClampedFrameWithinVisibleBounds() {
         let visible = CGRect(x: 100, y: 50, width: 1000, height: 700)
         let offLeftTop = CGRect(x: -50, y: 900, width: 300, height: 120)
@@ -180,16 +87,20 @@ final class NotchPlacementCalculatorTests: XCTestCase {
         )
     }
 
-    func testGlowIntensityPresetProperties() {
-        XCTAssertEqual(GlowIntensityPreset.allCases, [.off, .subtle, .standard, .vivid])
-        XCTAssertEqual(GlowIntensityPreset.off.displayName, "關閉")
-        XCTAssertEqual(GlowIntensityPreset.off.multiplier, 0.0, accuracy: 0.001)
-        XCTAssertEqual(GlowIntensityPreset.subtle.displayName, "柔和")
-        XCTAssertEqual(GlowIntensityPreset.subtle.multiplier, 0.55, accuracy: 0.001)
-        XCTAssertEqual(GlowIntensityPreset.standard.displayName, "標準")
-        XCTAssertEqual(GlowIntensityPreset.standard.multiplier, 1.0, accuracy: 0.001)
-        XCTAssertEqual(GlowIntensityPreset.vivid.displayName, "鮮明")
-        XCTAssertEqual(GlowIntensityPreset.vivid.multiplier, 1.45, accuracy: 0.001)
+    func testGlowBleedInsetsExpandAndInsetRoundTrip() {
+        let visual = CGRect(x: 476, y: 800, width: 560, height: 140)
+        let bleed = GlowBleedInsets(top: 0, left: 40, bottom: 40, right: 40)
+        let expanded = bleed.expand(visual)
+        XCTAssertEqual(expanded, CGRect(x: 436, y: 760, width: 640, height: 180))
+        XCTAssertEqual(bleed.inset(expanded), visual)
+
+        let floatingBleed = GlowBleedInsets(top: 24, left: 40, bottom: 40, right: 40)
+        let expandedFloating = floatingBleed.expand(visual)
+        XCTAssertEqual(expandedFloating, CGRect(x: 436, y: 760, width: 640, height: 204))
+        XCTAssertEqual(floatingBleed.inset(expandedFloating), visual)
+
+        // Over-shrunk rect never produces negative dimensions
+        XCTAssertEqual(floatingBleed.inset(CGRect(x: 0, y: 0, width: 10, height: 10)).size, .zero)
     }
 
     func testScriptMetricsComputeAndFormattedDuration() {
@@ -384,7 +295,7 @@ final class NotchPlacementCalculatorTests: XCTestCase {
         XCTAssertFalse(NotchPlacementCalculator.shouldSnapToNotch(visualFrame: CGRect(x: 680, y: 900, width: 560, height: 140), in: plain))
     }
 
-    func testDefaultGlowBleedIs56Points() {
+    func testDefaultGlowBleedIs40Points() {
         let notched = ScreenGeometry(
             frame: CGRect(x: 0, y: 0, width: 1512, height: 982),
             visibleFrame: CGRect(x: 0, y: 0, width: 1512, height: 950),
@@ -398,8 +309,8 @@ final class NotchPlacementCalculatorTests: XCTestCase {
             for: notched,
             visualSize: CGSize(width: 560, height: 140)
         )
-        XCTAssertEqual(docked.bleedInsets, GlowBleedInsets(top: 0, left: 56, bottom: 56, right: 56))
-        XCTAssertEqual(docked.windowFrame, CGRect(x: 420, y: 786, width: 672, height: 196))
+        XCTAssertEqual(docked.bleedInsets, GlowBleedInsets(top: 0, left: 40, bottom: 40, right: 40))
+        XCTAssertEqual(docked.windowFrame, CGRect(x: 436, y: 802, width: 640, height: 180))
 
         let detached = NotchPlacementCalculator.detachedFloatingPlacement(
             visualCenterX: 756,
@@ -407,8 +318,8 @@ final class NotchPlacementCalculatorTests: XCTestCase {
             visualSize: CGSize(width: 560, height: 140),
             in: notched
         )
-        XCTAssertEqual(detached.bleedInsets, GlowBleedInsets(top: 56, left: 56, bottom: 56, right: 56))
-        XCTAssertEqual(detached.windowFrame, CGRect(x: 420, y: 654, width: 672, height: 252))
+        XCTAssertEqual(detached.bleedInsets, GlowBleedInsets(top: 40, left: 40, bottom: 40, right: 40))
+        XCTAssertEqual(detached.windowFrame, CGRect(x: 436, y: 670, width: 640, height: 220))
     }
 
     func testWideThreeColumnOverlayPlacementAndGlowBleed40AndZero() {
@@ -512,6 +423,10 @@ final class NotchPlacementCalculatorTests: XCTestCase {
         XCTAssertFalse(bothOff.showPreviousContext)
         XCTAssertFalse(bothOff.showNextContext)
 
+        XCTAssertEqual(OverlaySizeLimits.minFontSize, 16)
+        XCTAssertEqual(OverlaySizeLimits.maxFontSize, 36)
+        XCTAssertEqual(OverlaySizeLimits.defaultFontSize, 22)
+        XCTAssertEqual(OverlaySizeLimits.fontStep, 2)
         XCTAssertEqual(OverlaySizeLimits.minWidth, 460)
         XCTAssertEqual(OverlaySizeLimits.maxWidth, 1180)
         XCTAssertEqual(OverlaySizeLimits.defaultWidth, 740)

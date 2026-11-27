@@ -104,149 +104,19 @@ public final class TeleprompterCoordinator {
     public private(set) var currentIndex: Int = 0
     public private(set) var isCompleted: Bool = false
 
-    public var fontSize: CGFloat = 22 {
+    public var appearance = OverlayAppearanceConfig() {
         didSet {
-            let clamped = min(max(fontSize, 16), 36)
-            if clamped != fontSize {
-                fontSize = clamped
-                return
-            }
-            if fontSize != oldValue {
-                refreshOverlayLayoutIfVisible()
-            }
-        }
-    }
-
-    public var panelWidth: CGFloat = OverlaySizeLimits.defaultWidth {
-        didSet {
-            let clamped = min(max(panelWidth, OverlaySizeLimits.minWidth), OverlaySizeLimits.maxWidth)
-            if clamped != panelWidth {
-                panelWidth = clamped
-                return
-            }
-            if panelWidth != oldValue {
-                refreshOverlayLayoutIfVisible()
-            }
-        }
-    }
-
-    public var panelHeight: CGFloat = OverlaySizeLimits.defaultHeight {
-        didSet {
-            let clamped = min(max(panelHeight, OverlaySizeLimits.minHeight), OverlaySizeLimits.maxHeight)
-            if clamped != panelHeight {
-                panelHeight = clamped
-                return
-            }
-            if panelHeight != oldValue {
-                refreshOverlayLayoutIfVisible()
-            }
-        }
-    }
-
-    public var primaryColumnWidth: CGFloat = OverlaySizeLimits.defaultPrimaryColumnWidth {
-        didSet {
-            let clamped = min(
-                max(primaryColumnWidth, OverlaySizeLimits.minPrimaryColumnWidth),
-                OverlaySizeLimits.maxPrimaryColumnWidth
-            )
-            if clamped != primaryColumnWidth {
-                primaryColumnWidth = clamped
-                return
-            }
-            if primaryColumnWidth != oldValue {
-                refreshOverlayLayoutIfVisible()
-            }
-        }
-    }
-
-    public var showPreviousContext: Bool = true {
-        didSet {
-            guard showPreviousContext != oldValue else { return }
+            guard appearance != oldValue else { return }
             refreshOverlayLayoutIfVisible()
         }
     }
 
-    public var showNextContext: Bool = true {
-        didSet {
-            guard showNextContext != oldValue else { return }
-            refreshOverlayLayoutIfVisible()
-        }
-    }
-
-    public var glowLevel: Double = 0.45 {
-        didSet {
-            guard !isSyncingGlowState else { return }
-            isSyncingGlowState = true
-            defer { isSyncingGlowState = false }
-
-            let clamped = min(max(glowLevel, 0.0), 1.0)
-            if clamped <= 0.005 {
-                glowLevel = 0.0
-                isGlowEnabled = false
-                glowIntensity = .off
-            } else {
-                glowLevel = clamped
-                isGlowEnabled = true
-                lastNonZeroGlowLevel = clamped
-                glowIntensity = Self.legacyPreset(for: clamped)
-            }
-            refreshOverlayLayoutIfVisible()
-        }
-    }
-
-    public var isGlowEnabled: Bool = true {
-        didSet {
-            guard !isSyncingGlowState, isGlowEnabled != oldValue else { return }
-            isSyncingGlowState = true
-            defer { isSyncingGlowState = false }
-
-            if isGlowEnabled {
-                if glowLevel <= 0.005 {
-                    glowLevel = lastNonZeroGlowLevel > 0.005 ? lastNonZeroGlowLevel : 0.45
-                }
-                glowIntensity = Self.legacyPreset(for: glowLevel)
-            } else {
-                if glowLevel > 0.005 {
-                    lastNonZeroGlowLevel = glowLevel
-                }
-                glowIntensity = .off
-            }
-            refreshOverlayLayoutIfVisible()
-        }
-    }
-
-    public var effectiveGlowMultiplier: Double {
-        isGlowEnabled ? glowLevel : 0.0
-    }
-
-    public var glowIntensity: GlowIntensityPreset = .standard {
-        didSet {
-            guard !isSyncingGlowState, glowIntensity != oldValue else { return }
-            isSyncingGlowState = true
-            defer { isSyncingGlowState = false }
-
-            switch glowIntensity {
-            case .off:
-                if glowLevel > 0.005 {
-                    lastNonZeroGlowLevel = glowLevel
-                }
-                isGlowEnabled = false
-                glowLevel = 0.0
-            case .subtle:
-                isGlowEnabled = true
-                glowLevel = 0.30
-                lastNonZeroGlowLevel = 0.30
-            case .standard:
-                isGlowEnabled = true
-                glowLevel = 0.45
-                lastNonZeroGlowLevel = 0.45
-            case .vivid:
-                isGlowEnabled = true
-                glowLevel = 0.85
-                lastNonZeroGlowLevel = 0.85
-            }
-            refreshOverlayLayoutIfVisible()
-        }
+    public var readingContext: ReadingContextSnapshot {
+        ReadingContextSnapshot.from(
+            sentences: sentences,
+            currentIndex: currentIndex,
+            isCompleted: isCompleted
+        )
     }
 
     public var selectedScreenID: CGDirectDisplayID? = nil {
@@ -309,8 +179,6 @@ public final class TeleprompterCoordinator {
 
     private var activeSpeechEpoch: Int = 0
     private var lastMeasuredOverlayHeight: CGFloat = OverlaySizeLimits.defaultHeight
-    private var lastNonZeroGlowLevel: Double = 0.45
-    private var isSyncingGlowState: Bool = false
 
     public init(
         panelController: PrompterPanelController? = nil,
@@ -458,11 +326,11 @@ public final class TeleprompterCoordinator {
     }
 
     public func increaseFontSize() {
-        fontSize = min(fontSize + 2, 36)
+        appearance.increaseFontSize()
     }
 
     public func decreaseFontSize() {
-        fontSize = max(fontSize - 2, 16)
+        appearance.decreaseFontSize()
     }
 
     public func resetOverlayPosition() {
@@ -472,17 +340,10 @@ public final class TeleprompterCoordinator {
 
     public func handleOverlayMeasuredHeight(_ height: CGFloat) {
         guard height.isFinite, height > 1 else { return }
-        let targetHeight = max(panelHeight, height)
+        let targetHeight = max(appearance.panelHeight, height)
         guard abs(targetHeight - lastMeasuredOverlayHeight) > 0.5 else { return }
         lastMeasuredOverlayHeight = targetHeight
-        panelController.updateSize(CGSize(width: panelWidth, height: targetHeight))
-    }
-
-    private static func legacyPreset(for level: Double) -> GlowIntensityPreset {
-        if level <= 0.005 { return .off }
-        if level <= 0.38 { return .subtle }
-        if level <= 0.72 { return .standard }
-        return .vivid
+        panelController.updateSize(CGSize(width: appearance.panelWidth, height: targetHeight))
     }
 
     // MARK: - Prompter Lifecycle
@@ -787,7 +648,7 @@ public final class TeleprompterCoordinator {
         showOverlay()
         statusMessage = "正在啟動裝置端語音跟讀…"
 
-        let hints = extractContextualHints(from: sentences)
+        let hints = ContextualHintExtractor.extract(from: sentences)
         do {
             try await speechEngine.start(language: selectedLanguage, contextualHints: hints)
 
@@ -835,8 +696,8 @@ public final class TeleprompterCoordinator {
 
     private func showOverlay() {
         let placement = panelController.syncPlacementMetadata(
-            forWidth: panelWidth,
-            preferredHeight: panelHeight
+            forWidth: appearance.panelWidth,
+            preferredHeight: appearance.panelHeight
         )
         dockMode = placement.dockMode
         notchMetrics = placement.notchMetrics
@@ -845,8 +706,8 @@ public final class TeleprompterCoordinator {
         let overlay = PrompterOverlayView(coordinator: self)
         panelController.show(
             rootView: overlay,
-            preferredWidth: panelWidth,
-            preferredHeight: panelHeight
+            preferredWidth: appearance.panelWidth,
+            preferredHeight: appearance.panelHeight
         )
     }
 
@@ -855,8 +716,8 @@ public final class TeleprompterCoordinator {
         let overlay = PrompterOverlayView(coordinator: self)
         panelController.updateContent(
             rootView: overlay,
-            preferredWidth: panelWidth,
-            preferredHeight: panelHeight
+            preferredWidth: appearance.panelWidth,
+            preferredHeight: appearance.panelHeight
         )
     }
 
@@ -924,38 +785,5 @@ public final class TeleprompterCoordinator {
                 statusMessage = "語音跟讀中（\(selectedLanguage.displayName)｜第 \(displaySentenceNumber) / \(sentences.count) 句）"
             }
         }
-    }
-
-    private func extractContextualHints(from sentences: [ScriptSentence]) -> [String] {
-        var hints: [String] = []
-        var seen = Set<String>()
-
-        // Preserve original-cased ASCII technical terms first (e.g., SwiftUI, SpeechAnalyzer, WebRTC).
-        for sentence in sentences {
-            let parts = sentence.text.split { character in
-                !(character.isASCII && (character.isLetter || character.isNumber || character == "-" || character == "_"))
-            }
-            for part in parts {
-                let word = String(part)
-                if word.count >= 2, seen.insert(word).inserted {
-                    hints.append(word)
-                    if hints.count >= 100 {
-                        return hints
-                    }
-                }
-            }
-        }
-
-        for sentence in sentences {
-            let trimmed = sentence.text.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !trimmed.isEmpty, seen.insert(trimmed).inserted {
-                hints.append(trimmed)
-                if hints.count >= 100 {
-                    return hints
-                }
-            }
-        }
-
-        return hints
     }
 }

@@ -16,7 +16,7 @@
 
 ## Wave Execution History
 - **Wave 0 (Setup)**: Initialized Git baseline (`d0f6993`), isolated worktree `refactor/arch-governance`, and created Architecture Map, ADR log, Task Pool, and Progress tracker.
-- **Wave 1**: Pending
-- **Wave 2**: Pending
+- **Wave 1 (Core SSOT & Matcher Decomposition)**: Completed & verified (`47/47` tests pass, Debug/Release 0 warnings, `TeleprompterMatcher.swift` 1,114→478 LOC, `NotchPlacementCalculator.swift` 326→229 LOC, deleted legacy `GlowIntensityPreset`/`NotchPlacementResult`/`defaultPanelFrame`/`resizedFrameKeepingTopAnchor`, live Release idle CPU `0.0%–0.1%`).
+- **Wave 2 (Design System & Metal SSOT)**: In progress
 - **Wave 3**: Pending
 - **Wave 4**: Pending

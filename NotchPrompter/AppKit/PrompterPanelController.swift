@@ -180,7 +180,7 @@ public final class PrompterPanelController {
         snapCheckTask = nil
         guard let panel else { return }
         if hasCustomPosition {
-            customVisualFrame = Self.visualFrame(from: panel.frame, bleed: currentBleedInsets)
+            customVisualFrame = currentBleedInsets.inset(panel.frame)
         }
         panel.orderOut(nil)
     }
@@ -383,7 +383,7 @@ public final class PrompterPanelController {
             return
         }
 
-        let draggedVisual = Self.visualFrame(from: panel.frame, bleed: currentBleedInsets)
+        let draggedVisual = currentBleedInsets.inset(panel.frame)
         let screenGeometry = geometryContaining(draggedVisual) ?? resolvedTargetScreenGeometry()
 
         if dockMode == .dockedToNotch {
@@ -409,7 +409,7 @@ public final class PrompterPanelController {
             )
             if updatedBleed != currentBleedInsets {
                 currentBleedInsets = updatedBleed
-                let adjustedWindow = Self.expandFrame(draggedVisual, by: updatedBleed)
+                let adjustedWindow = updatedBleed.expand(draggedVisual)
                 hostingView?.interactiveVisualRect = CGRect(
                     x: updatedBleed.left,
                     y: updatedBleed.bottom,
@@ -449,7 +449,7 @@ public final class PrompterPanelController {
         onDockStateChanged?(dockMode, currentNotchMetrics, currentBleedInsets)
 
         if bleedChanged {
-            let expandedWindow = Self.expandFrame(visualFrame, by: newBleed)
+            let expandedWindow = newBleed.expand(visualFrame)
             applyProgrammaticFrame(expandedWindow, to: panel)
         }
     }
@@ -470,7 +470,7 @@ public final class PrompterPanelController {
             return
         }
         guard let panel, hasCustomPosition else { return }
-        let currentVisual = customVisualFrame ?? Self.visualFrame(from: panel.frame, bleed: currentBleedInsets)
+        let currentVisual = customVisualFrame ?? currentBleedInsets.inset(panel.frame)
         let screenGeometry = geometryContaining(currentVisual) ?? resolvedTargetScreenGeometry()
 
         guard NotchPlacementCalculator.shouldSnapToNotch(visualFrame: currentVisual, in: screenGeometry) else {
@@ -496,24 +496,6 @@ public final class PrompterPanelController {
         applyPlacementState(placement)
         updateHostingInteractionRect(for: placement)
         applyProgrammaticFrame(placement.windowFrame, to: panel)
-    }
-
-    private static func visualFrame(from windowFrame: CGRect, bleed: GlowBleedInsets) -> CGRect {
-        CGRect(
-            x: windowFrame.minX + bleed.left,
-            y: windowFrame.minY + bleed.bottom,
-            width: max(0, windowFrame.width - bleed.left - bleed.right),
-            height: max(0, windowFrame.height - bleed.top - bleed.bottom)
-        )
-    }
-
-    private static func expandFrame(_ visualFrame: CGRect, by bleed: GlowBleedInsets) -> CGRect {
-        CGRect(
-            x: visualFrame.minX - bleed.left,
-            y: visualFrame.minY - bleed.bottom,
-            width: visualFrame.width + bleed.left + bleed.right,
-            height: visualFrame.height + bleed.top + bleed.bottom
-        )
     }
 
     private static func displayID(for screen: NSScreen) -> CGDirectDisplayID? {
