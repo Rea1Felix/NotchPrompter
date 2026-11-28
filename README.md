@@ -31,18 +31,22 @@
 - **開發工具**：Xcode（支援 macOS 26.0+ SDK 與 Swift 6.0 嚴格併發模式）
 
 ```bash
-# 建置 Debug 版本
+# 一鍵建置 Release 並安裝至 /Applications/NotchPrompter.app
+./scripts/install_app.sh
+
+# 啟動應用程式
+open /Applications/NotchPrompter.app
+```
+
+或手動建置 Debug 版本／以 Xcode 開啟 `NotchPrompter.xcodeproj` 後按下 `⌘R` 執行：
+
+```bash
 xcodebuild build \
   -project NotchPrompter.xcodeproj \
   -scheme NotchPrompter \
   -configuration Debug \
   -derivedDataPath .derivedData
-
-# 啟動應用程式
-open .derivedData/Build/Products/Debug/NotchPrompter.app
 ```
-
-或直接以 Xcode 開啟 `NotchPrompter.xcodeproj` 後按下 `⌘R` 執行。
 
 ## 權限與離線語言模型
 
