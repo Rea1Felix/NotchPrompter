@@ -7,3 +7,6 @@ xcuserdata/
 *.xcscmblueprint
 *.xccheckout
 *.moved-aside
+
+# Local personal rehearsal / test scripts (never commit to public repository)
+TestScripts/

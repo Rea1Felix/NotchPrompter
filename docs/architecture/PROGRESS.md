@@ -1,7 +1,7 @@
 # Architectural Governance Progress Log
 
 ## Baseline Metrics (`d0f6993`, `2026-11-28`)
-- **Worktree**: `/Volumes/512GB/AGY/NotchPrompter-refactor` (branch `refactor/arch-governance`)
+- **Worktree**: Isolated Git worktree (branch `refactor/arch-governance`)
 - **Production Files**: 20 Swift/Metal files, **11,833 LOC**
 - **Largest Production Files**:
   - `LiquidGlassParameterSlider.swift`: 1,582 LOC
