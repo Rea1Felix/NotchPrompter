@@ -134,14 +134,14 @@ struct AppearanceControlPane: View {
             }
         )
 
-        return ObsidianGlassCard(cornerRadius: 16, padding: 12) {
-            VStack(alignment: .leading, spacing: 6) {
+        return ObsidianGlassCard(cornerRadius: 16, padding: 11) {
+            VStack(alignment: .leading, spacing: 5) {
                 Text("外觀與快捷鍵")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.white)
 
                 // 5 Slim Liquid-Glass Parameter Sliders
-                VStack(spacing: 2) {
+                VStack(spacing: 0) {
                     sliderRow(
                         label: "字體大小",
                         valueText: "\(Int(coordinator.appearance.fontSize)) pt"
@@ -233,7 +233,7 @@ struct AppearanceControlPane: View {
                 Rectangle()
                     .fill(Color.white.opacity(0.07))
                     .frame(height: 0.75)
-                    .padding(.vertical, 2)
+                    .padding(.vertical, 1)
 
                 // 兩側輔助顯示
                 HStack(spacing: 8) {
@@ -251,6 +251,24 @@ struct AppearanceControlPane: View {
                         title: "右側：下一段",
                         isOn: $coordinator.appearance.context.showNextContext
                     )
+                }
+
+                // 長文顯示模式切換
+                HStack(spacing: 8) {
+                    Text("長文顯示")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Color.white.opacity(0.72))
+
+                    Spacer(minLength: 6)
+
+                    ObsidianGlassSegmentedControl(
+                        selection: $coordinator.appearance.overflowMode,
+                        options: OverlayOverflowMode.allCases,
+                        isCompact: true,
+                        helpForOption: { $0.helpText },
+                        titleForOption: { $0.displayTitle }
+                    )
+                    .fixedSize()
                 }
 
                 // 顯示螢幕一鍵切換

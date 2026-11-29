@@ -18,6 +18,7 @@ public final class PrompterHostingView<Content: View>: NSHostingView<Content> {
     public var onHoverChanged: (@MainActor (Bool) -> Void)?
 
     private var visualTrackingArea: NSTrackingArea?
+    private var currentTrackingRect: CGRect = .zero
 
     public override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
         true
@@ -32,10 +33,6 @@ public final class PrompterHostingView<Content: View>: NSHostingView<Content> {
 
     public override func updateTrackingAreas() {
         super.updateTrackingAreas()
-        if let visualTrackingArea {
-            removeTrackingArea(visualTrackingArea)
-            self.visualTrackingArea = nil
-        }
 
         let targetRect: CGRect
         if interactiveVisualRect.isEmpty {
@@ -52,7 +49,21 @@ public final class PrompterHostingView<Content: View>: NSHostingView<Content> {
             )
         }
 
-        guard !targetRect.isEmpty else { return }
+        if targetRect == currentTrackingRect, visualTrackingArea != nil {
+            return
+        }
+
+        if let visualTrackingArea {
+            removeTrackingArea(visualTrackingArea)
+            self.visualTrackingArea = nil
+        }
+
+        guard !targetRect.isEmpty else {
+            currentTrackingRect = .zero
+            return
+        }
+
+        currentTrackingRect = targetRect
         let area = NSTrackingArea(
             rect: targetRect,
             options: [.mouseEnteredAndExited, .activeAlways],
@@ -72,7 +83,10 @@ public final class PrompterHostingView<Content: View>: NSHostingView<Content> {
 
     public override func mouseExited(with event: NSEvent) {
         if event.trackingArea == visualTrackingArea {
-            onHoverChanged?(false)
+            let localPoint = convert(event.locationInWindow, from: nil)
+            if currentTrackingRect.isEmpty || !currentTrackingRect.insetBy(dx: 2, dy: 2).contains(localPoint) {
+                onHoverChanged?(false)
+            }
         }
         super.mouseExited(with: event)
     }

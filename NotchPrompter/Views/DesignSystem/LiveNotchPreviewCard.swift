@@ -67,11 +67,11 @@ public struct LiveNotchPreviewCard: View {
     }
 
     private var scaledCurrentFontSize: CGFloat {
-        9.2 + fontRatio * 6.3
+        6.6 + fontRatio * 8.8
     }
 
     private var scaledWingFontSize: CGFloat {
-        6.6 + fontRatio * 3.2
+        max(5.0, min(scaledCurrentFontSize * 0.68, scaledCurrentFontSize - 1.2))
     }
 
     private func resolvedPreviewWidth(for viewportWidth: CGFloat) -> CGFloat {
@@ -82,12 +82,16 @@ public struct LiveNotchPreviewCard: View {
         return min(desired, maxAllowed)
     }
 
+    private func safeViewportCeiling(for viewportHeight: CGFloat) -> CGFloat {
+        max(72.0, viewportHeight - (hasNotch ? 28.0 : 40.0))
+    }
+
     private func resolvedPreviewHeight(for viewportHeight: CGFloat) -> CGFloat {
         let span = max(1.0, OverlaySizeLimits.maxHeight - OverlaySizeLimits.minHeight)
         let heightRatio = min(1.0, max(0.0, (appearance.panelHeight - OverlaySizeLimits.minHeight) / span))
-        let safeCeiling = max(72.0, viewportHeight - (hasNotch ? 28.0 : 40.0))
+        let safeCeiling = safeViewportCeiling(for: viewportHeight)
         let minHeight = min(72.0, safeCeiling)
-        let maxHeight = min(176.0, safeCeiling)
+        let maxHeight = min(168.0, safeCeiling)
         return minHeight + heightRatio * max(0.0, maxHeight - minHeight)
     }
 
@@ -167,7 +171,10 @@ public struct LiveNotchPreviewCard: View {
     private var macBookViewport: some View {
         GeometryReader { proxy in
             let previewWidth = resolvedPreviewWidth(for: proxy.size.width)
-            let previewHeight = resolvedPreviewHeight(for: proxy.size.height)
+            let basePreviewHeight = resolvedPreviewHeight(for: proxy.size.height)
+            let maxExpandCeiling = safeViewportCeiling(for: proxy.size.height)
+            let isAutoExpand = appearance.overflowMode == .autoExpandHeight
+            let stageCeiling = max(36.0, (isAutoExpand ? maxExpandCeiling : basePreviewHeight) - 22.0)
 
             ZStack(alignment: .top) {
                 // Obsidian Studio Stage (#05070A -> #0B1018 -> #06080C) + cool slate-blue horizon
@@ -224,12 +231,19 @@ public struct LiveNotchPreviewCard: View {
                         showTopSheen: true,
                         glowBleedPadding: 40
                     ) {
-                        VStack(spacing: 5) {
+                        VStack(spacing: 2) {
                             topEarRow(previewWidth: previewWidth)
-                            readingStage(previewWidth: previewWidth)
-                                .frame(maxHeight: .infinity)
+                            readingStage(
+                                previewWidth: previewWidth,
+                                maxStageHeight: stageCeiling
+                            )
                         }
-                        .frame(width: previewWidth, height: previewHeight)
+                        .frame(width: previewWidth)
+                        .frame(
+                            minHeight: basePreviewHeight,
+                            maxHeight: isAutoExpand ? maxExpandCeiling : basePreviewHeight,
+                            alignment: .top
+                        )
                     }
                     .padding(.top, hasNotch ? 0 : 16)
 
@@ -314,7 +328,7 @@ public struct LiveNotchPreviewCard: View {
     }
 
     @ViewBuilder
-    private func readingStage(previewWidth: CGFloat) -> some View {
+    private func readingStage(previewWidth: CGFloat, maxStageHeight: CGFloat) -> some View {
         let sidePadding: CGFloat = hasNotch ? 13 : 11
         let stageWidth = max(120, previewWidth - sidePadding * 2)
         let realStageWidth = max(180, appearance.panelWidth - 48.0)
@@ -338,8 +352,9 @@ public struct LiveNotchPreviewCard: View {
         let centerW = realLayout.centerWidth * scaleRatio
         let rightWingW = realLayout.rightWingWidth * scaleRatio
         let trailingEmptyW = realLayout.trailingEmptyWidth * scaleRatio
+        let isAutoExpand = appearance.overflowMode == .autoExpandHeight
 
-        HStack(alignment: .center, spacing: 0) {
+        HStack(alignment: .top, spacing: 0) {
             if leadingEmptyW > 0.5 {
                 Color.clear
                     .frame(width: leadingEmptyW, height: 1)
@@ -353,7 +368,8 @@ public struct LiveNotchPreviewCard: View {
                     Text(displayPreviousSentence)
                         .font(.system(size: scaledWingFontSize))
                         .foregroundStyle(Color.white.opacity(0.45))
-                        .lineLimit(2)
+                        .lineLimit(3)
+                        .truncationMode(.tail)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(width: leftWingW, alignment: .leading)
@@ -362,12 +378,26 @@ public struct LiveNotchPreviewCard: View {
                     .padding(.horizontal, 4)
             }
 
-            Text(displayCurrentSentence)
-                .font(.system(size: scaledCurrentFontSize, weight: .semibold))
-                .foregroundStyle(ObsidianGlassPalette.emissiveIce.opacity(0.96))
-                .multilineTextAlignment(.center)
-                .lineLimit(showLeft || showRight ? 2 : 3)
-                .frame(width: centerW, alignment: .center)
+            Group {
+                if isAutoExpand {
+                    Text(displayCurrentSentence)
+                        .font(.system(size: scaledCurrentFontSize, weight: .semibold))
+                        .foregroundStyle(ObsidianGlassPalette.emissiveIce.opacity(0.96))
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(width: centerW, alignment: .top)
+                } else {
+                    Text(displayCurrentSentence)
+                        .font(.system(size: scaledCurrentFontSize, weight: .semibold))
+                        .foregroundStyle(ObsidianGlassPalette.emissiveIce.opacity(0.96))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(nil)
+                        .minimumScaleFactor(0.55)
+                        .allowsTightening(true)
+                        .frame(width: centerW)
+                        .frame(maxHeight: maxStageHeight, alignment: .top)
+                }
+            }
 
             if showRight {
                 miniHairline
@@ -380,7 +410,8 @@ public struct LiveNotchPreviewCard: View {
                     Text(displayNextSentence)
                         .font(.system(size: scaledWingFontSize))
                         .foregroundStyle(Color.white.opacity(0.48))
-                        .lineLimit(2)
+                        .lineLimit(3)
+                        .truncationMode(.tail)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(width: rightWingW, alignment: .leading)
@@ -391,7 +422,9 @@ public struct LiveNotchPreviewCard: View {
                     .frame(width: trailingEmptyW, height: 1)
             }
         }
-        .frame(width: stageWidth)
+        .frame(width: stageWidth, alignment: .top)
+        .frame(maxHeight: maxStageHeight, alignment: .top)
+        .clipped()
         .padding(.horizontal, sidePadding)
         .padding(.bottom, 7)
     }
@@ -431,7 +464,7 @@ public struct LiveNotchPreviewCard: View {
                 .foregroundStyle(ObsidianGlassPalette.emissiveSilver.opacity(0.62))
                 .lineLimit(1)
             Spacer(minLength: 6)
-            Text(hasNotch ? "貼合瀏海" : "無瀏海懸浮")
+            Text("\(appearance.overflowMode.displayTitle) · \(hasNotch ? "貼合瀏海" : "無瀏海懸浮")")
                 .font(.system(size: 10.0))
                 .foregroundStyle(Color.white.opacity(0.44))
                 .lineLimit(1)

@@ -120,7 +120,8 @@ final class ArchitectureContractTests: XCTestCase {
         let appearanceSizes: [CGSize] = [
             CGSize(width: OverlaySizeLimits.minWidth, height: OverlaySizeLimits.minHeight),
             CGSize(width: OverlaySizeLimits.defaultWidth, height: OverlaySizeLimits.defaultHeight),
-            CGSize(width: OverlaySizeLimits.maxWidth, height: OverlaySizeLimits.maxHeight)
+            CGSize(width: OverlaySizeLimits.maxWidth, height: OverlaySizeLimits.maxHeight),
+            CGSize(width: OverlaySizeLimits.defaultWidth, height: OverlaySizeLimits.maxAutoExpandedHeight)
         ]
 
         for size in appearanceSizes {
@@ -156,7 +157,16 @@ final class ArchitectureContractTests: XCTestCase {
             XCTAssertEqual(floating.windowFrame, floating.bleedInsets.expand(floating.visualFrame))
         }
 
+        XCTAssertEqual(OverlaySizeLimits.minFontSize, 10)
+        XCTAssertEqual(OverlaySizeLimits.maxFontSize, 36)
+        XCTAssertEqual(OverlaySizeLimits.maxAutoExpandedHeight, 520)
+        XCTAssertGreaterThanOrEqual(OverlaySizeLimits.maxAutoExpandedHeight, OverlaySizeLimits.maxHeight)
+        XCTAssertEqual(OverlayOverflowMode.allCases, [.autoExpandHeight, .autoFitText])
+        XCTAssertEqual(OverlayOverflowMode.autoExpandHeight.displayTitle, "自動增高")
+        XCTAssertEqual(OverlayOverflowMode.autoFitText.displayTitle, "固定縮字")
+
         let defaultAppearance = OverlayAppearanceConfig()
+        XCTAssertEqual(defaultAppearance.overflowMode, .autoExpandHeight)
         XCTAssertTrue((OverlaySizeLimits.minFontSize...OverlaySizeLimits.maxFontSize).contains(defaultAppearance.fontSize))
         XCTAssertTrue((OverlaySizeLimits.minWidth...OverlaySizeLimits.maxWidth).contains(defaultAppearance.panelWidth))
         XCTAssertTrue((OverlaySizeLimits.minHeight...OverlaySizeLimits.maxHeight).contains(defaultAppearance.panelHeight))

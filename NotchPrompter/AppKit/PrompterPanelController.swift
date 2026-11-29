@@ -101,14 +101,19 @@ public final class PrompterPanelController {
         return placement
     }
 
+    public var currentVisualHeight: CGFloat {
+        visualSize.height
+    }
+
     public func show<Content: View>(
         rootView: Content,
         preferredWidth: CGFloat,
-        preferredHeight: CGFloat? = nil
+        preferredHeight: CGFloat? = nil,
+        maxHeight: CGFloat? = nil
     ) {
         let targetWidth = max(320, preferredWidth)
-        let targetHeight = max(64, preferredHeight ?? visualSize.height)
-        visualSize = CGSize(width: targetWidth, height: targetHeight)
+        let minHeight = max(64, preferredHeight ?? visualSize.height)
+        visualSize = CGSize(width: targetWidth, height: minHeight)
         let initialPlacement = computeTargetPlacement(for: visualSize)
         applyPlacementState(initialPlacement)
 
@@ -116,10 +121,16 @@ public final class PrompterPanelController {
         panel.setExcludeFromCapture(excludeFromCapture)
 
         if let fittedVisual = measureFittedVisualSize(forWidth: targetWidth) {
+            var resolvedHeight = max(minHeight, fittedVisual.height)
+            if let maxHeight {
+                resolvedHeight = min(resolvedHeight, max(minHeight, maxHeight))
+            }
             visualSize = CGSize(
                 width: targetWidth,
-                height: max(targetHeight, fittedVisual.height)
+                height: ceil(resolvedHeight)
             )
+        } else if let maxHeight {
+            visualSize.height = min(visualSize.height, max(minHeight, maxHeight))
         }
 
         applyPlacement(computeTargetPlacement(for: visualSize), to: panel)
@@ -142,14 +153,20 @@ public final class PrompterPanelController {
     public func updateContent<Content: View>(
         rootView: Content,
         preferredWidth: CGFloat,
-        preferredHeight: CGFloat? = nil
+        preferredHeight: CGFloat? = nil,
+        maxHeight: CGFloat? = nil
     ) {
         let targetWidth = max(320, preferredWidth)
-        let targetHeight = max(64, preferredHeight ?? visualSize.height)
+        let minHeight = max(64, preferredHeight ?? visualSize.height)
         guard let hostingView else { return }
         hostingView.rootView = AnyView(rootView)
-        let fittedHeight = measureFittedVisualSize(forWidth: targetWidth)?.height ?? targetHeight
-        updateSize(CGSize(width: targetWidth, height: max(targetHeight, fittedHeight)))
+
+        let fittedHeight = measureFittedVisualSize(forWidth: targetWidth)?.height ?? minHeight
+        var resolvedHeight = max(minHeight, fittedHeight)
+        if let maxHeight {
+            resolvedHeight = min(resolvedHeight, max(minHeight, maxHeight))
+        }
+        updateSize(CGSize(width: targetWidth, height: ceil(resolvedHeight)))
     }
 
     public func hide() {
@@ -254,6 +271,11 @@ public final class PrompterPanelController {
 
     private func measureFittedVisualSize(forWidth width: CGFloat) -> CGSize? {
         guard let hostingView else { return nil }
+        let targetHostingWidth = width + currentBleedInsets.left + currentBleedInsets.right
+        if abs(hostingView.frame.width - targetHostingWidth) > 0.5 {
+            hostingView.frame.size.width = targetHostingWidth
+        }
+        hostingView.invalidateIntrinsicContentSize()
         hostingView.layoutSubtreeIfNeeded()
         let fitted = hostingView.fittingSize
         let visualHeight = fitted.height - currentBleedInsets.top - currentBleedInsets.bottom

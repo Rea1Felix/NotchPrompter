@@ -238,9 +238,18 @@ public final class TeleprompterCoordinator {
         statusMessage = "已將提詞視窗移回瀏海下方預設位置。"
     }
 
+    private var overlayMaxAllowedHeight: CGFloat {
+        let minAllowed = appearance.panelHeight
+        if appearance.overflowMode == .autoExpandHeight || isOverlayHovered {
+            return max(minAllowed, OverlaySizeLimits.maxAutoExpandedHeight)
+        }
+        return minAllowed
+    }
+
     public func handleOverlayMeasuredHeight(_ height: CGFloat) {
         guard height.isFinite, height > 1 else { return }
-        let targetHeight = max(appearance.panelHeight, height)
+        let minAllowed = appearance.panelHeight
+        let targetHeight = min(max(minAllowed, ceil(height)), overlayMaxAllowedHeight)
         guard abs(targetHeight - lastMeasuredOverlayHeight) > 0.5 else { return }
         lastMeasuredOverlayHeight = targetHeight
         panelController.updateSize(CGSize(width: appearance.panelWidth, height: targetHeight))
@@ -374,7 +383,9 @@ public final class TeleprompterCoordinator {
             self.overlayBleedInsets = bleed
         }
         controller.onHoverChanged = { [weak self] hovered in
-            self?.isOverlayHovered = hovered
+            guard let self, self.isOverlayHovered != hovered else { return }
+            self.isOverlayHovered = hovered
+            self.refreshOverlayLayoutIfVisible()
         }
     }
 
@@ -531,12 +542,24 @@ public final class TeleprompterCoordinator {
         notchMetrics = placement.notchMetrics
         overlayBleedInsets = placement.bleedInsets
 
-        panelController.show(rootView: PrompterOverlayView(coordinator: self), preferredWidth: appearance.panelWidth, preferredHeight: appearance.panelHeight)
+        panelController.show(
+            rootView: PrompterOverlayView(coordinator: self),
+            preferredWidth: appearance.panelWidth,
+            preferredHeight: appearance.panelHeight,
+            maxHeight: overlayMaxAllowedHeight
+        )
+        lastMeasuredOverlayHeight = panelController.currentVisualHeight
     }
 
     private func refreshOverlayLayoutIfVisible() {
         guard isOverlayVisible else { return }
-        panelController.updateContent(rootView: PrompterOverlayView(coordinator: self), preferredWidth: appearance.panelWidth, preferredHeight: appearance.panelHeight)
+        panelController.updateContent(
+            rootView: PrompterOverlayView(coordinator: self),
+            preferredWidth: appearance.panelWidth,
+            preferredHeight: appearance.panelHeight,
+            maxHeight: overlayMaxAllowedHeight
+        )
+        lastMeasuredOverlayHeight = panelController.currentVisualHeight
     }
 
     private func handleScriptTextChanged() {

@@ -16,6 +16,7 @@
 		A10000070000000000000001 /* SequenceAligner.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000070000000000000001 /* SequenceAligner.swift */; };
 		A10000080000000000000001 /* UtteranceSegmentTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000080000000000000001 /* UtteranceSegmentTracker.swift */; };
 		A10000090000000000000001 /* ContextualHintExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000090000000000000001 /* ContextualHintExtractor.swift */; };
+		A10000100000000000000001 /* OverlayAppearanceModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000100000000000000001 /* OverlayAppearanceModels.swift */; };
 
 		A20000010000000000000001 /* SpeechPreflightService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000010000000000000001 /* SpeechPreflightService.swift */; };
 		A20000020000000000000001 /* AppleSpeechEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000020000000000000001 /* AppleSpeechEngine.swift */; };
@@ -91,6 +92,7 @@
 		B10000070000000000000001 /* SequenceAligner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SequenceAligner.swift; sourceTree = "<group>"; };
 		B10000080000000000000001 /* UtteranceSegmentTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UtteranceSegmentTracker.swift; sourceTree = "<group>"; };
 		B10000090000000000000001 /* ContextualHintExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContextualHintExtractor.swift; sourceTree = "<group>"; };
+		B10000100000000000000001 /* OverlayAppearanceModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayAppearanceModels.swift; sourceTree = "<group>"; };
 
 		B20000010000000000000001 /* SpeechPreflightService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechPreflightService.swift; sourceTree = "<group>"; };
 		B20000020000000000000001 /* AppleSpeechEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleSpeechEngine.swift; sourceTree = "<group>"; };
@@ -199,6 +201,7 @@
 				B10000070000000000000001 /* SequenceAligner.swift */,
 				B10000080000000000000001 /* UtteranceSegmentTracker.swift */,
 				B10000090000000000000001 /* ContextualHintExtractor.swift */,
+				B10000100000000000000001 /* OverlayAppearanceModels.swift */,
 			);
 			path = NotchPrompterCore;
 			sourceTree = "<group>";
@@ -445,6 +448,7 @@
 				A10000070000000000000001 /* SequenceAligner.swift in Sources */,
 				A10000080000000000000001 /* UtteranceSegmentTracker.swift in Sources */,
 				A10000090000000000000001 /* ContextualHintExtractor.swift in Sources */,
+				A10000100000000000000001 /* OverlayAppearanceModels.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

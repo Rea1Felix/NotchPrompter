@@ -48,16 +48,28 @@ final class CoreDomainGovernanceTests: XCTestCase {
     }
 
     func testOverlayAppearanceConfigClampingAndFontStepping() throws {
+        XCTAssertEqual(OverlaySizeLimits.minFontSize, 10)
+        XCTAssertEqual(OverlaySizeLimits.maxFontSize, 36)
+        XCTAssertEqual(OverlaySizeLimits.maxAutoExpandedHeight, 520)
+        XCTAssertGreaterThanOrEqual(OverlaySizeLimits.maxAutoExpandedHeight, OverlaySizeLimits.maxHeight)
+
+        for preservedSize in [10, 12, 14] as [CGFloat] {
+            let sample = OverlayAppearanceConfig(fontSize: preservedSize)
+            XCTAssertEqual(sample.fontSize, preservedSize)
+        }
+
         var config = OverlayAppearanceConfig(
             fontSize: 99,
             panelWidth: 100,
             panelHeight: 999,
             primaryColumnWidth: 50
         )
+        XCTAssertEqual(config.fontSize, 36)
         XCTAssertEqual(config.fontSize, OverlaySizeLimits.maxFontSize)
         XCTAssertEqual(config.panelWidth, OverlaySizeLimits.minWidth)
         XCTAssertEqual(config.panelHeight, OverlaySizeLimits.maxHeight)
         XCTAssertEqual(config.primaryColumnWidth, OverlaySizeLimits.minPrimaryColumnWidth)
+        XCTAssertEqual(config.overflowMode, .autoExpandHeight)
 
         config.increaseFontSize()
         XCTAssertEqual(config.fontSize, OverlaySizeLimits.maxFontSize)
@@ -68,14 +80,37 @@ final class CoreDomainGovernanceTests: XCTestCase {
         config.panelWidth = 5000
         config.panelHeight = 10
         config.primaryColumnWidth = 2000
+        XCTAssertEqual(config.fontSize, 10)
         XCTAssertEqual(config.fontSize, OverlaySizeLimits.minFontSize)
         XCTAssertEqual(config.panelWidth, OverlaySizeLimits.maxWidth)
         XCTAssertEqual(config.panelHeight, OverlaySizeLimits.minHeight)
         XCTAssertEqual(config.primaryColumnWidth, OverlaySizeLimits.maxPrimaryColumnWidth)
 
-        let encoded = try JSONEncoder().encode(config)
-        let decoded = try JSONDecoder().decode(OverlayAppearanceConfig.self, from: encoded)
-        XCTAssertEqual(decoded, config)
+        config.decreaseFontSize()
+        XCTAssertEqual(config.fontSize, 10)
+
+        for mode in OverlayOverflowMode.allCases {
+            config.overflowMode = mode
+            let encoded = try JSONEncoder().encode(config)
+            let decoded = try JSONDecoder().decode(OverlayAppearanceConfig.self, from: encoded)
+            XCTAssertEqual(decoded, config)
+            XCTAssertEqual(decoded.overflowMode, mode)
+        }
+
+        let legacyJSON = """
+        {
+          "fontSize": 14,
+          "panelWidth": 740,
+          "panelHeight": 172,
+          "primaryColumnWidth": 360,
+          "context": { "showPreviousContext": true, "showNextContext": false },
+          "glow": { "level": 0.45, "isEnabled": true, "lastNonZeroLevel": 0.45 }
+        }
+        """.data(using: .utf8)!
+        let decodedLegacy = try JSONDecoder().decode(OverlayAppearanceConfig.self, from: legacyJSON)
+        XCTAssertEqual(decodedLegacy.overflowMode, .autoExpandHeight)
+        XCTAssertEqual(decodedLegacy.fontSize, 14)
+        XCTAssertFalse(decodedLegacy.context.showNextContext)
     }
 
     func testReadingContextSnapshotAcrossLifecycle() {

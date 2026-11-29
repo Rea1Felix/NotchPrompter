@@ -423,7 +423,7 @@ final class NotchPlacementCalculatorTests: XCTestCase {
         XCTAssertFalse(bothOff.showPreviousContext)
         XCTAssertFalse(bothOff.showNextContext)
 
-        XCTAssertEqual(OverlaySizeLimits.minFontSize, 16)
+        XCTAssertEqual(OverlaySizeLimits.minFontSize, 10)
         XCTAssertEqual(OverlaySizeLimits.maxFontSize, 36)
         XCTAssertEqual(OverlaySizeLimits.defaultFontSize, 22)
         XCTAssertEqual(OverlaySizeLimits.fontStep, 2)
@@ -432,6 +432,7 @@ final class NotchPlacementCalculatorTests: XCTestCase {
         XCTAssertEqual(OverlaySizeLimits.defaultWidth, 740)
         XCTAssertEqual(OverlaySizeLimits.minHeight, 120)
         XCTAssertEqual(OverlaySizeLimits.maxHeight, 320)
+        XCTAssertEqual(OverlaySizeLimits.maxAutoExpandedHeight, 520)
         XCTAssertEqual(OverlaySizeLimits.defaultHeight, 172)
         XCTAssertEqual(OverlaySizeLimits.minPrimaryColumnWidth, 180)
         XCTAssertEqual(OverlaySizeLimits.maxPrimaryColumnWidth, 720)
