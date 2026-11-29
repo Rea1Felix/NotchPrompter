@@ -41,12 +41,12 @@ private enum DisplaySwitchOption: Hashable, Identifiable {
     }
 }
 
-/// Right WYSIWYG notch preview and Liquid-Glass hardware parameter rack.
 struct AppearanceControlPane: View {
     @Bindable var coordinator: TeleprompterCoordinator
 
     private let obsidianAmber = Color(red: 0.99, green: 0.72, blue: 0.36)
     private let obsidianRed = Color(red: 0.98, green: 0.40, blue: 0.42)
+    private let controlColumnWidth: CGFloat = 224
 
     var body: some View {
         VStack(spacing: 10) {
@@ -149,7 +149,6 @@ struct AppearanceControlPane: View {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.white)
 
-                // 5 Slim Liquid-Glass Parameter Sliders
                 VStack(spacing: 0) {
                     sliderRow(
                         label: "字體大小",
@@ -196,6 +195,21 @@ struct AppearanceControlPane: View {
                     }
                     .zIndex(3)
 
+                    sliderRow(
+                        label: "視窗透明",
+                        valueText: "\(Int((coordinator.appearance.backgroundOpacity * 100).rounded()))%"
+                    ) {
+                        LiquidGlassParameterSlider(
+                            value: opacityBinding,
+                            in: 20...100,
+                            step: 5,
+                            kind: .backgroundOpacity,
+                            accessibilityLabel: "視窗透明度",
+                            valueFormatter: { "\(Int($0.rounded()))%" }
+                        )
+                    }
+                    .zIndex(4)
+
                     sliderWithTrailing(label: "視窗高度") {
                         LiquidGlassParameterSlider(
                             value: panelHeightBinding,
@@ -214,21 +228,6 @@ struct AppearanceControlPane: View {
                         )
                         .help("開啟：單句過長自動增高；關閉：固定高度並縮字")
                     }
-                    .zIndex(4)
-
-                    sliderRow(
-                        label: "視窗透明",
-                        valueText: "\(Int((coordinator.appearance.backgroundOpacity * 100).rounded()))%"
-                    ) {
-                        LiquidGlassParameterSlider(
-                            value: opacityBinding,
-                            in: 20...100,
-                            step: 5,
-                            kind: .backgroundOpacity,
-                            accessibilityLabel: "視窗透明度",
-                            valueFormatter: { "\(Int($0.rounded()))%" }
-                        )
-                    }
                     .zIndex(5)
 
                     sliderWithTrailing(label: "發光邊框") {
@@ -243,6 +242,8 @@ struct AppearanceControlPane: View {
                     } trailing: {
                         ObsidianGlassSwitch(
                             isOn: glowEnabledBinding,
+                            onLabel: "開啟",
+                            offLabel: "關閉",
                             accessibilityLabel: "開關發光邊框"
                         )
                     }
@@ -255,78 +256,53 @@ struct AppearanceControlPane: View {
                     .frame(height: 0.75)
                     .padding(.vertical, 1)
 
-                // 兩側輔助顯示
-                HStack(spacing: 8) {
-                    Text("兩側輔助顯示")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(Color.white.opacity(0.72))
-
-                    Spacer()
-
-                    ObsidianGlassTogglePill(
-                        title: "左側：上一段",
-                        isOn: $coordinator.appearance.context.showPreviousContext
-                    )
-                    ObsidianGlassTogglePill(
-                        title: "右側：下一段",
-                        isOn: $coordinator.appearance.context.showNextContext
-                    )
+                alignedControlRow(label: "兩側輔助顯示") {
+                    HStack(spacing: 6) {
+                        ObsidianGlassTogglePill(
+                            title: "左側：上一段",
+                            isOn: $coordinator.appearance.context.showPreviousContext,
+                            fillsWidth: true
+                        )
+                        ObsidianGlassTogglePill(
+                            title: "右側：下一段",
+                            isOn: $coordinator.appearance.context.showNextContext,
+                            fillsWidth: true
+                        )
+                    }
                 }
 
-                // 顯示螢幕一鍵切換
-                HStack(spacing: 8) {
-                    Text("顯示螢幕")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(Color.white.opacity(0.72))
-
-                    Spacer(minLength: 6)
-
+                alignedControlRow(label: "顯示螢幕") {
                     ObsidianGlassSegmentedControl(
                         selection: displaySelection,
                         options: options,
                         isCompact: true,
+                        fillsWidth: true,
                         isOptionDisabled: { $0 == .externalPlaceholder },
                         helpForOption: { $0.tooltip },
                         titleForOption: { $0.title }
                     )
-                    .fixedSize()
                 }
 
-                // 顯示／隱藏快捷鍵切換
-                HStack(spacing: 8) {
-                    Text("顯示／隱藏快捷鍵")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(Color.white.opacity(0.72))
-
-                    Spacer(minLength: 6)
-
+                alignedControlRow(label: "顯示／隱藏快捷鍵") {
                     ObsidianGlassSegmentedControl(
                         selection: $coordinator.hotKeyPreset,
                         options: HideHotKeyPreset.allCases,
                         isCompact: true,
+                        fillsWidth: true,
                         titleForOption: { $0.displayTitle }
                     )
-                    .fixedSize()
                 }
 
-                // 上／下一句全域快捷鍵切換
-                HStack(spacing: 8) {
-                    Text("上／下一句")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(Color.white.opacity(0.72))
-
-                    Spacer(minLength: 6)
-
+                alignedControlRow(label: "上／下一句") {
                     ObsidianGlassSegmentedControl(
                         selection: $coordinator.stepHotKeyPreset,
                         options: StepHotKeyPreset.allCases,
                         isCompact: true,
+                        fillsWidth: true,
                         titleForOption: { $0.displayTitle }
                     )
-                    .fixedSize()
                 }
 
-                // 對螢幕擷取隱藏開關（輔助）
                 HStack(spacing: 8) {
                     HStack(spacing: 5) {
                         Text("對螢幕擷取隱藏")
@@ -349,6 +325,8 @@ struct AppearanceControlPane: View {
 
                     ObsidianGlassSwitch(
                         isOn: $coordinator.excludeFromCaptureAuxiliary,
+                        onLabel: "開啟",
+                        offLabel: "關閉",
                         accessibilityLabel: "嘗試對螢幕擷取隱藏"
                     )
                 }
@@ -376,6 +354,22 @@ struct AppearanceControlPane: View {
                         .foregroundStyle(obsidianRed)
                 }
             }
+        }
+    }
+
+    private func alignedControlRow<ControlView: View>(
+        label: String,
+        @ViewBuilder control: () -> ControlView
+    ) -> some View {
+        HStack(spacing: 8) {
+            Text(label)
+                .font(.system(size: 11.5))
+                .foregroundStyle(Color.white.opacity(0.72))
+
+            Spacer(minLength: 6)
+
+            control()
+                .frame(width: controlColumnWidth)
         }
     }
 

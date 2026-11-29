@@ -1,19 +1,10 @@
-//
-//  ObsidianGlassControls.swift
-//  NotchPrompter
-//
-//  Interactive Obsidian Hardware + Liquid-Glass controls: segmented control,
-//  action buttons, toggle pills, icon buttons, and custom menu chrome.
-//
-
 import SwiftUI
-
-// MARK: - Liquid-Glass Segmented Control
 
 public struct ObsidianGlassSegmentedControl<SelectionValue: Hashable & Identifiable>: View {
     @Binding private var selection: SelectionValue
     private let options: [SelectionValue]
     private let isCompact: Bool
+    private let fillsWidth: Bool
     private let isOptionDisabled: ((SelectionValue) -> Bool)?
     private let helpForOption: ((SelectionValue) -> String?)?
     private let titleForOption: (SelectionValue) -> String
@@ -26,6 +17,7 @@ public struct ObsidianGlassSegmentedControl<SelectionValue: Hashable & Identifia
         selection: Binding<SelectionValue>,
         options: [SelectionValue],
         isCompact: Bool = false,
+        fillsWidth: Bool = false,
         isOptionDisabled: ((SelectionValue) -> Bool)? = nil,
         helpForOption: ((SelectionValue) -> String?)? = nil,
         titleForOption: @escaping (SelectionValue) -> String
@@ -33,6 +25,7 @@ public struct ObsidianGlassSegmentedControl<SelectionValue: Hashable & Identifia
         self._selection = selection
         self.options = options
         self.isCompact = isCompact
+        self.fillsWidth = fillsWidth
         self.isOptionDisabled = isOptionDisabled
         self.helpForOption = helpForOption
         self.titleForOption = titleForOption
@@ -67,8 +60,10 @@ public struct ObsidianGlassSegmentedControl<SelectionValue: Hashable & Identifia
                                     : ObsidianGlassPalette.emissiveSilver.opacity(isHovered ? 0.90 : 0.62))
                         )
                         .lineLimit(1)
-                        .padding(.horizontal, isCompact ? 9 : 11)
+                        .minimumScaleFactor(fillsWidth ? 0.85 : 1.0)
+                        .padding(.horizontal, isCompact ? (fillsWidth ? 4 : 9) : 11)
                         .padding(.vertical, isCompact ? 3.5 : 5)
+                        .frame(maxWidth: fillsWidth ? .infinity : nil)
                         .background {
                             if isSelected {
                                 LiquidGlassCapBackground(
@@ -97,6 +92,7 @@ public struct ObsidianGlassSegmentedControl<SelectionValue: Hashable & Identifia
                 }
             }
         }
+        .frame(maxWidth: fillsWidth ? .infinity : nil)
         .padding(isCompact ? 2.5 : 3)
         .background {
             ZStack {
@@ -129,8 +125,6 @@ public struct ObsidianGlassSegmentedControl<SelectionValue: Hashable & Identifia
         }
     }
 }
-
-// MARK: - Obsidian Liquid-Glass Button
 
 public enum ObsidianGlassButtonRole: Sendable {
     case standard
@@ -267,13 +261,11 @@ public struct ObsidianGlassButton: View {
     }
 }
 
-// MARK: - Liquid-Glass Toggle Pill
-
 public struct ObsidianGlassTogglePill: View {
     private let title: String
     @Binding private var isOn: Bool
     private let showCheckmark: Bool
-    private let compactWidth: CGFloat?
+    private let fillsWidth: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isHovered = false
@@ -282,12 +274,12 @@ public struct ObsidianGlassTogglePill: View {
         title: String,
         isOn: Binding<Bool>,
         showCheckmark: Bool = true,
-        compactWidth: CGFloat? = nil
+        fillsWidth: Bool = false
     ) {
         self.title = title
         self._isOn = isOn
         self.showCheckmark = showCheckmark
-        self.compactWidth = compactWidth
+        self.fillsWidth = fillsWidth
     }
 
     public var body: some View {
@@ -322,9 +314,9 @@ public struct ObsidianGlassTogglePill: View {
                     )
                     .lineLimit(1)
             }
-            .padding(.horizontal, compactWidth == nil ? 11 : 6)
+            .padding(.horizontal, fillsWidth ? 6 : 11)
             .padding(.vertical, 4.5)
-            .frame(width: compactWidth)
+            .frame(maxWidth: fillsWidth ? .infinity : nil)
             .background {
                 if isOn {
                     LiquidGlassCapBackground(
@@ -365,8 +357,6 @@ public struct ObsidianGlassTogglePill: View {
         .accessibilityAddTraits(isOn ? [.isSelected] : [])
     }
 }
-
-// MARK: - Obsidian Liquid-Glass Squircle Icon Button
 
 public struct ObsidianGlassIconButton: View {
     private let systemName: String
@@ -457,8 +447,6 @@ public struct ObsidianGlassIconButton: View {
     }
 }
 
-// MARK: - Obsidian Menu Chrome
-
 public struct ObsidianGlassMenuChrome<LabelContent: View>: View {
     private let isCompact: Bool
     private let label: LabelContent
@@ -514,8 +502,6 @@ public struct ObsidianGlassMenuChrome<LabelContent: View>: View {
             }
     }
 }
-
-// MARK: - Machined Obsidian Hardware Switch
 
 public struct ObsidianGlassSwitch: View {
     @Binding private var isOn: Bool
