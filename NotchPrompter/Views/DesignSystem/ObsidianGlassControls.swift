@@ -32,7 +32,8 @@ public struct ObsidianGlassSegmentedControl<SelectionValue: Hashable & Identifia
     }
 
     public var body: some View {
-        let trackShape = Capsule(style: .continuous)
+        let capHeight: CGFloat = isCompact ? 21 : 25
+        let capCornerRadius: CGFloat = isCompact ? 10.5 : 12.5
 
         HStack(spacing: isCompact ? 2 : 3) {
             ForEach(options) { option in
@@ -62,12 +63,12 @@ public struct ObsidianGlassSegmentedControl<SelectionValue: Hashable & Identifia
                         .lineLimit(1)
                         .minimumScaleFactor(fillsWidth ? 0.85 : 1.0)
                         .padding(.horizontal, isCompact ? (fillsWidth ? 4 : 9) : 11)
-                        .padding(.vertical, isCompact ? 3.5 : 5)
                         .frame(maxWidth: fillsWidth ? .infinity : nil)
+                        .frame(height: capHeight)
                         .background {
                             if isSelected {
                                 LiquidGlassCapBackground(
-                                    cornerRadius: isCompact ? 10 : 12,
+                                    cornerRadius: capCornerRadius,
                                     tone: .satinSlate,
                                     isHovered: isHovered,
                                     isDisabled: disabled
@@ -92,37 +93,48 @@ public struct ObsidianGlassSegmentedControl<SelectionValue: Hashable & Identifia
                 }
             }
         }
-        .frame(maxWidth: fillsWidth ? .infinity : nil)
-        .padding(isCompact ? 2.5 : 3)
-        .background {
-            ZStack {
-                trackShape
-                    .fill(
-                        LinearGradient(
-                            stops: [
-                                .init(color: ObsidianGlassPalette.recessedTop, location: 0.0),
-                                .init(color: ObsidianGlassPalette.recessedBottom, location: 1.0)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
+        .modifier(ObsidianRecessedCapsuleTrackModifier(isCompact: isCompact, fillsWidth: fillsWidth))
+    }
+}
 
-                trackShape
-                    .strokeBorder(
-                        LinearGradient(
-                            stops: [
-                                .init(color: ObsidianGlassPalette.topSpecularHairline.opacity(0.65), location: 0.0),
-                                .init(color: ObsidianGlassPalette.hairlineSide, location: 0.65),
-                                .init(color: ObsidianGlassPalette.bottomLip.opacity(0.75), location: 1.0)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        ),
-                        lineWidth: 1.0
-                    )
+private struct ObsidianRecessedCapsuleTrackModifier: ViewModifier {
+    let isCompact: Bool
+    let fillsWidth: Bool
+
+    func body(content: Content) -> some View {
+        let trackShape = Capsule(style: .continuous)
+        content
+            .frame(maxWidth: fillsWidth ? .infinity : nil)
+            .padding(isCompact ? 2.5 : 3)
+            .background {
+                ZStack {
+                    trackShape
+                        .fill(
+                            LinearGradient(
+                                stops: [
+                                    .init(color: ObsidianGlassPalette.recessedTop, location: 0.0),
+                                    .init(color: ObsidianGlassPalette.recessedBottom, location: 1.0)
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+
+                    trackShape
+                        .strokeBorder(
+                            LinearGradient(
+                                stops: [
+                                    .init(color: ObsidianGlassPalette.topSpecularHairline.opacity(0.65), location: 0.0),
+                                    .init(color: ObsidianGlassPalette.hairlineSide, location: 0.65),
+                                    .init(color: ObsidianGlassPalette.bottomLip.opacity(0.75), location: 1.0)
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            ),
+                            lineWidth: 1.0
+                        )
+                }
             }
-        }
     }
 }
 
@@ -261,100 +273,101 @@ public struct ObsidianGlassButton: View {
     }
 }
 
-public struct ObsidianGlassTogglePill: View {
-    private let title: String
-    @Binding private var isOn: Bool
+public struct ObsidianGlassMultiToggleItem: Identifiable {
+    public let id: String
+    public let title: String
+    public let isOn: Binding<Bool>
+
+    public init(id: String? = nil, title: String, isOn: Binding<Bool>) {
+        self.id = id ?? title
+        self.title = title
+        self.isOn = isOn
+    }
+}
+
+public struct ObsidianGlassMultiToggleControl: View {
+    private let items: [ObsidianGlassMultiToggleItem]
     private let showCheckmark: Bool
+    private let isCompact: Bool
     private let fillsWidth: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var isHovered = false
+    @State private var hoveredID: String?
 
     public init(
-        title: String,
-        isOn: Binding<Bool>,
+        items: [ObsidianGlassMultiToggleItem],
         showCheckmark: Bool = true,
+        isCompact: Bool = true,
         fillsWidth: Bool = false
     ) {
-        self.title = title
-        self._isOn = isOn
+        self.items = items
         self.showCheckmark = showCheckmark
+        self.isCompact = isCompact
         self.fillsWidth = fillsWidth
     }
 
     public var body: some View {
-        let shape = Capsule(style: .continuous)
+        let capHeight: CGFloat = isCompact ? 21 : 25
+        let capCornerRadius: CGFloat = isCompact ? 10.5 : 12.5
 
-        Button {
-            if reduceMotion {
-                isOn.toggle()
-            } else {
-                withAnimation(.easeOut(duration: 0.16)) {
-                    isOn.toggle()
-                }
-            }
-        } label: {
-            HStack(spacing: 5) {
-                if showCheckmark {
-                    Image(systemName: isOn ? "checkmark" : "circle")
-                        .font(.system(size: isOn ? 9.5 : 8.5, weight: .bold))
-                        .foregroundStyle(
-                            isOn
-                                ? ObsidianGlassPalette.emissiveIce
-                                : ObsidianGlassPalette.emissiveSilver.opacity(0.45)
-                        )
-                }
+        HStack(spacing: isCompact ? 2 : 3) {
+            ForEach(items) { item in
+                let isOn = item.isOn.wrappedValue
+                let isHovered = (hoveredID == item.id)
 
-                Text(title)
-                    .font(.system(size: 11.5, weight: isOn ? .semibold : .medium))
-                    .foregroundStyle(
-                        isOn
-                            ? ObsidianGlassPalette.emissiveIce
-                            : ObsidianGlassPalette.emissiveSilver.opacity(isHovered ? 0.86 : 0.62)
-                    )
-                    .lineLimit(1)
-            }
-            .padding(.horizontal, fillsWidth ? 6 : 11)
-            .padding(.vertical, 4.5)
-            .frame(maxWidth: fillsWidth ? .infinity : nil)
-            .background {
-                if isOn {
-                    LiquidGlassCapBackground(
-                        cornerRadius: 12,
-                        tone: .coolBacklit,
-                        isHovered: isHovered,
-                        isDisabled: false
-                    )
-                    .equatable()
-                    .shadow(color: ObsidianGlassPalette.backlightHigh.opacity(0.32), radius: 3.5, x: 0, y: 0)
-                } else {
-                    ZStack {
-                        shape
-                            .fill(
-                                LinearGradient(
-                                    stops: [
-                                        .init(color: ObsidianGlassPalette.recessedTop, location: 0.0),
-                                        .init(color: ObsidianGlassPalette.recessedBottom, location: 1.0)
-                                    ],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                )
-                            )
-                        shape
-                            .strokeBorder(
-                                ObsidianGlassPalette.topSpecularHairline.opacity(isHovered ? 0.80 : 0.45),
-                                lineWidth: 0.9
-                            )
+                Button {
+                    if reduceMotion {
+                        item.isOn.wrappedValue.toggle()
+                    } else {
+                        withAnimation(.spring(response: 0.24, dampingFraction: 0.80)) {
+                            item.isOn.wrappedValue.toggle()
+                        }
                     }
+                } label: {
+                    HStack(spacing: 4) {
+                        if showCheckmark {
+                            Image(systemName: isOn ? "checkmark" : "circle")
+                                .font(.system(size: 8.5, weight: .semibold))
+                                .foregroundStyle(
+                                    isOn
+                                        ? ObsidianGlassPalette.emissiveIce
+                                        : ObsidianGlassPalette.emissiveSilver.opacity(0.45)
+                                )
+                        }
+                        Text(item.title)
+                            .font(.system(size: isCompact ? 11.0 : 11.5, weight: isOn ? .semibold : .medium))
+                            .foregroundStyle(
+                                isOn
+                                    ? ObsidianGlassPalette.emissiveIce
+                                    : ObsidianGlassPalette.emissiveSilver.opacity(isHovered ? 0.90 : 0.62)
+                            )
+                            .lineLimit(1)
+                            .minimumScaleFactor(fillsWidth ? 0.85 : 1.0)
+                    }
+                    .padding(.horizontal, isCompact ? (fillsWidth ? 4 : 9) : 11)
+                    .frame(maxWidth: fillsWidth ? .infinity : nil)
+                    .frame(height: capHeight)
+                    .background {
+                        if isOn {
+                            LiquidGlassCapBackground(
+                                cornerRadius: capCornerRadius,
+                                tone: .satinSlate,
+                                isHovered: isHovered,
+                                isDisabled: false
+                            )
+                            .equatable()
+                        }
+                    }
+                    .contentShape(Capsule(style: .continuous))
                 }
+                .buttonStyle(ObsidianSquishButtonStyle(isDisabled: false, reduceMotion: reduceMotion, squishX: 1.022, squishY: 0.975))
+                .onHover { hovering in
+                    hoveredID = hovering ? item.id : (hoveredID == item.id ? nil : hoveredID)
+                }
+                .accessibilityAddTraits(isOn ? [.isSelected] : [])
             }
-            .contentShape(shape)
         }
-        .buttonStyle(ObsidianSquishButtonStyle(isDisabled: false, reduceMotion: reduceMotion))
-        .onHover { hovering in
-            isHovered = hovering
-        }
-        .accessibilityAddTraits(isOn ? [.isSelected] : [])
+        .modifier(ObsidianRecessedCapsuleTrackModifier(isCompact: isCompact, fillsWidth: fillsWidth))
     }
 }
 

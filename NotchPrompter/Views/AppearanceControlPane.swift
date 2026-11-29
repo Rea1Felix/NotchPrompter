@@ -257,18 +257,22 @@ struct AppearanceControlPane: View {
                     .padding(.vertical, 1)
 
                 alignedControlRow(label: "兩側輔助顯示") {
-                    HStack(spacing: 6) {
-                        ObsidianGlassTogglePill(
-                            title: "左側：上一段",
-                            isOn: $coordinator.appearance.context.showPreviousContext,
-                            fillsWidth: true
-                        )
-                        ObsidianGlassTogglePill(
-                            title: "右側：下一段",
-                            isOn: $coordinator.appearance.context.showNextContext,
-                            fillsWidth: true
-                        )
-                    }
+                    ObsidianGlassMultiToggleControl(
+                        items: [
+                            ObsidianGlassMultiToggleItem(
+                                id: "previousContext",
+                                title: "左側：上一段",
+                                isOn: $coordinator.appearance.context.showPreviousContext
+                            ),
+                            ObsidianGlassMultiToggleItem(
+                                id: "nextContext",
+                                title: "右側：下一段",
+                                isOn: $coordinator.appearance.context.showNextContext
+                            )
+                        ],
+                        isCompact: true,
+                        fillsWidth: true
+                    )
                 }
 
                 alignedControlRow(label: "顯示螢幕") {
