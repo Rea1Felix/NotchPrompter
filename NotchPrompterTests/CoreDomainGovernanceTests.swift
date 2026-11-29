@@ -109,8 +109,43 @@ final class CoreDomainGovernanceTests: XCTestCase {
         """.data(using: .utf8)!
         let decodedLegacy = try JSONDecoder().decode(OverlayAppearanceConfig.self, from: legacyJSON)
         XCTAssertEqual(decodedLegacy.overflowMode, .autoExpandHeight)
+        XCTAssertEqual(decodedLegacy.backgroundOpacity, 1.0, accuracy: 0.0001)
         XCTAssertEqual(decodedLegacy.fontSize, 14)
         XCTAssertFalse(decodedLegacy.context.showNextContext)
+    }
+
+    func testBackgroundOpacityLimitsClampingAndCodable() throws {
+        XCTAssertEqual(OverlaySizeLimits.minBackgroundOpacity, 0.20, accuracy: 0.0001)
+        XCTAssertEqual(OverlaySizeLimits.maxBackgroundOpacity, 1.0, accuracy: 0.0001)
+        XCTAssertEqual(OverlaySizeLimits.defaultBackgroundOpacity, 1.0, accuracy: 0.0001)
+
+        var config = OverlayAppearanceConfig()
+        XCTAssertEqual(config.backgroundOpacity, 1.0, accuracy: 0.0001)
+
+        config.backgroundOpacity = 0.0
+        XCTAssertEqual(config.backgroundOpacity, 0.20, accuracy: 0.0001)
+
+        config.backgroundOpacity = 1.8
+        XCTAssertEqual(config.backgroundOpacity, 1.0, accuracy: 0.0001)
+
+        config.backgroundOpacity = .nan
+        XCTAssertEqual(config.backgroundOpacity, 1.0, accuracy: 0.0001)
+
+        config.backgroundOpacity = .infinity
+        XCTAssertEqual(config.backgroundOpacity, 1.0, accuracy: 0.0001)
+
+        XCTAssertEqual(OverlayAppearanceConfig(backgroundOpacity: 0.0).backgroundOpacity, 0.20, accuracy: 0.0001)
+        XCTAssertEqual(OverlayAppearanceConfig(backgroundOpacity: 1.8).backgroundOpacity, 1.0, accuracy: 0.0001)
+        XCTAssertEqual(OverlayAppearanceConfig(backgroundOpacity: .nan).backgroundOpacity, 1.0, accuracy: 0.0001)
+
+        config.backgroundOpacity = 0.65
+        let encoded = try JSONEncoder().encode(config)
+        let decoded = try JSONDecoder().decode(OverlayAppearanceConfig.self, from: encoded)
+        XCTAssertEqual(decoded.backgroundOpacity, 0.65, accuracy: 0.0001)
+
+        let legacyMinimalJSON = "{}".data(using: .utf8)!
+        let legacyDecoded = try JSONDecoder().decode(OverlayAppearanceConfig.self, from: legacyMinimalJSON)
+        XCTAssertEqual(legacyDecoded.backgroundOpacity, 1.0, accuracy: 0.0001)
     }
 
     func testReadingContextSnapshotAcrossLifecycle() {

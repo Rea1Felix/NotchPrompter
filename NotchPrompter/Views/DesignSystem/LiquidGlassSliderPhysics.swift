@@ -15,6 +15,7 @@ public enum LiquidGlassSliderKind: Equatable, Sendable {
     case primaryTextWidth
     case panelWidth
     case panelHeight
+    case backgroundOpacity
     case glowIntensity
 }
 
@@ -489,6 +490,7 @@ final class ParameterSliderPhysicsEngine {
             case .primaryTextWidth: phaseShift = Double(i) * 0.52 - elapsed * 6.8
             case .panelWidth: phaseShift = Double(i) * 0.55 - elapsed * 7.2
             case .panelHeight: phaseShift = Double(i) * 0.50 - elapsed * 6.0
+            case .backgroundOpacity: phaseShift = Double(i) * 0.44 - elapsed * 5.8
             case .glowIntensity: phaseShift = Double(i) * 0.62 - elapsed * 8.0
             }
             let pulse = 0.5 + 0.5 * sin(phaseShift)

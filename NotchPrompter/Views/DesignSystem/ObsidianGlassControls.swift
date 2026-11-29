@@ -520,6 +520,8 @@ public struct ObsidianGlassMenuChrome<LabelContent: View>: View {
 public struct ObsidianGlassSwitch: View {
     @Binding private var isOn: Bool
     private let isDisabled: Bool
+    private let onLabel: String?
+    private let offLabel: String?
     private let accessibilityLabelText: String?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -528,14 +530,21 @@ public struct ObsidianGlassSwitch: View {
     public init(
         isOn: Binding<Bool>,
         isDisabled: Bool = false,
+        onLabel: String? = nil,
+        offLabel: String? = nil,
         accessibilityLabel: String? = nil
     ) {
         self._isOn = isOn
         self.isDisabled = isDisabled
+        self.onLabel = onLabel
+        self.offLabel = offLabel
         self.accessibilityLabelText = accessibilityLabel
     }
 
     public var body: some View {
+        let hasLabels = onLabel != nil || offLabel != nil
+        let trackWidth: CGFloat = hasLabels ? 50 : 40
+        let thumbOffset: CGFloat = hasLabels ? (isOn ? 14 : -14) : (isOn ? 9 : -9)
         let trackShape = Capsule(style: .continuous)
         let toggleAction = Button {
             guard !isDisabled else { return }
@@ -579,6 +588,23 @@ public struct ObsidianGlassSwitch: View {
                             )
                     )
 
+                if hasLabels {
+                    HStack(spacing: 0) {
+                        Text(onLabel ?? "")
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .foregroundStyle(ObsidianGlassPalette.emissiveIce.opacity(isDisabled ? 0.45 : 0.96))
+                            .opacity(isOn ? 1 : 0)
+                            .padding(.leading, 6)
+                        Spacer(minLength: 0)
+                        Text(offLabel ?? "")
+                            .font(.system(size: 9.5, weight: .medium))
+                            .foregroundStyle(ObsidianGlassPalette.emissiveSilver.opacity(isDisabled ? 0.35 : 0.68))
+                            .opacity(isOn ? 0 : 1)
+                            .padding(.trailing, 6)
+                    }
+                    .lineLimit(1)
+                }
+
                 LiquidGlassCapBackground(
                     cornerRadius: 9,
                     tone: isOn ? .coolBacklit : .satinSlate,
@@ -587,9 +613,9 @@ public struct ObsidianGlassSwitch: View {
                 )
                 .equatable()
                 .frame(width: 18, height: 18)
-                .offset(x: isOn ? 9 : -9)
+                .offset(x: thumbOffset)
             }
-            .frame(width: 40, height: 22)
+            .frame(width: trackWidth, height: 22)
             .contentShape(trackShape)
         }
         .buttonStyle(ObsidianSquishButtonStyle(isDisabled: isDisabled, reduceMotion: reduceMotion, squishX: 1.04, squishY: 0.94))
@@ -598,7 +624,7 @@ public struct ObsidianGlassSwitch: View {
             isHovered = hovering
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityValue(isOn ? "開啟" : "關閉")
+        .accessibilityValue(isOn ? (onLabel ?? "開啟") : (offLabel ?? "關閉"))
         .accessibilityAddTraits(.isButton)
 
         if let accessibilityLabelText, !accessibilityLabelText.isEmpty {

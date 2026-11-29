@@ -51,6 +51,9 @@ public enum OverlaySizeLimits {
     public static let defaultPrimaryColumnWidth: CGFloat = 360
     public static let minContextWingWidth: CGFloat = 92
     public static let defaultGlowBleed: CGFloat = 40
+    public static let minBackgroundOpacity: Double = 0.20
+    public static let maxBackgroundOpacity: Double = 1.0
+    public static let defaultBackgroundOpacity: Double = 1.0
 }
 
 public struct GlowConfiguration: Equatable, Sendable, Codable {
@@ -141,6 +144,10 @@ public struct OverlayAppearanceConfig: Equatable, Sendable, Codable {
     public var glow: GlowConfiguration
     public var overflowMode: OverlayOverflowMode
 
+    public var backgroundOpacity: Double {
+        didSet { backgroundOpacity = Self.clampBackgroundOpacity(backgroundOpacity) }
+    }
+
     public init(
         fontSize: CGFloat = OverlaySizeLimits.defaultFontSize,
         panelWidth: CGFloat = OverlaySizeLimits.defaultWidth,
@@ -148,7 +155,8 @@ public struct OverlayAppearanceConfig: Equatable, Sendable, Codable {
         primaryColumnWidth: CGFloat = OverlaySizeLimits.defaultPrimaryColumnWidth,
         context: OverlayContextOptions = OverlayContextOptions(),
         glow: GlowConfiguration = GlowConfiguration(),
-        overflowMode: OverlayOverflowMode = .autoExpandHeight
+        overflowMode: OverlayOverflowMode = .autoExpandHeight,
+        backgroundOpacity: Double = OverlaySizeLimits.defaultBackgroundOpacity
     ) {
         self.fontSize = Self.clampFontSize(fontSize)
         self.panelWidth = Self.clampPanelWidth(panelWidth)
@@ -157,6 +165,7 @@ public struct OverlayAppearanceConfig: Equatable, Sendable, Codable {
         self.context = context
         self.glow = glow
         self.overflowMode = overflowMode
+        self.backgroundOpacity = Self.clampBackgroundOpacity(backgroundOpacity)
     }
 
     public init(from decoder: Decoder) throws {
@@ -168,7 +177,8 @@ public struct OverlayAppearanceConfig: Equatable, Sendable, Codable {
             primaryColumnWidth: try container.decodeIfPresent(CGFloat.self, forKey: .primaryColumnWidth) ?? OverlaySizeLimits.defaultPrimaryColumnWidth,
             context: try container.decodeIfPresent(OverlayContextOptions.self, forKey: .context) ?? OverlayContextOptions(),
             glow: try container.decodeIfPresent(GlowConfiguration.self, forKey: .glow) ?? GlowConfiguration(),
-            overflowMode: try container.decodeIfPresent(OverlayOverflowMode.self, forKey: .overflowMode) ?? .autoExpandHeight
+            overflowMode: try container.decodeIfPresent(OverlayOverflowMode.self, forKey: .overflowMode) ?? .autoExpandHeight,
+            backgroundOpacity: try container.decodeIfPresent(Double.self, forKey: .backgroundOpacity) ?? OverlaySizeLimits.defaultBackgroundOpacity
         )
     }
 
@@ -178,6 +188,11 @@ public struct OverlayAppearanceConfig: Equatable, Sendable, Codable {
 
     public mutating func decreaseFontSize() {
         fontSize = Self.clampFontSize(fontSize - OverlaySizeLimits.fontStep)
+    }
+
+    public static func clampBackgroundOpacity(_ value: Double) -> Double {
+        guard value.isFinite else { return OverlaySizeLimits.defaultBackgroundOpacity }
+        return min(max(value, OverlaySizeLimits.minBackgroundOpacity), OverlaySizeLimits.maxBackgroundOpacity)
     }
 
     private static func clampFontSize(_ value: CGFloat) -> CGFloat {

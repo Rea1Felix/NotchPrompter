@@ -152,6 +152,10 @@ enum ParameterBackdropRenderer {
             let (r, g, b) = ((24.0 + 34.0 * v) / 255.0, (33.0 + 48.0 * v) / 255.0, (42.0 + 64.0 * v) / 255.0)
             centerColor = Color(.sRGB, red: r, green: g, blue: b, opacity: boostAlpha)
             edgeColor = Color(.sRGB, red: r * 0.62, green: g * 0.66, blue: b * 0.72, opacity: boostAlpha * 0.55)
+        case .backgroundOpacity:
+            let (r, g, b) = ((34.0 + 38.0 * v) / 255.0, (40.0 + 46.0 * v) / 255.0, (48.0 + 58.0 * v) / 255.0)
+            centerColor = Color(.sRGB, red: r, green: g, blue: b, opacity: boostAlpha * 0.90)
+            edgeColor = Color(.sRGB, red: r * 0.64, green: g * 0.68, blue: b * 0.74, opacity: boostAlpha * 0.50)
         case .glowIntensity:
             let (r, g, b) = ((44.0 + 54.0 * v) / 255.0, (34.0 + 44.0 * v) / 255.0, (62.0 + 74.0 * v) / 255.0)
             centerColor = Color(.sRGB, red: r, green: g, blue: b, opacity: boostAlpha * 0.85)
@@ -283,6 +287,25 @@ enum ParameterBackdropRenderer {
                 let capColor = Color(.sRGB, red: 0.82 + 0.14 * motion, green: 0.89 + 0.08 * motion, blue: 0.98, opacity: 0.78 + 0.22 * energy)
                 innerCtx.fill(Path(roundedRect: topRect, cornerRadius: 0.85, style: .continuous), with: .color(capColor))
                 innerCtx.fill(Path(roundedRect: botRect, cornerRadius: 0.85, style: .continuous), with: .color(capColor))
+
+            case .backgroundOpacity:
+                // Frosted-glass stepped density bars ramping smoothly from sheer to solid obsidian-ice.
+                let isMajor = (i % 4 == 0)
+                let barW: CGFloat = isMajor ? 2.2 : 1.75
+                let barH = (isMajor ? 10.6 : 8.2) * (0.82 + 0.18 * energy) + 1.1 * motion
+                let barRect = CGRect(x: bx - barW * 0.5, y: centerY - barH * 0.5, width: barW, height: barH)
+                let frostedOpacity = (0.20 + 0.78 * slotRatio) * energy
+                if motion > 0.05 || (slotRatio > 0.55 && energy > 0.55) {
+                    drawSlotBloom(in: &innerCtx, rect: barRect.insetBy(dx: -1.5, dy: -1.7), blurRadius: 2.3, color: Color(.sRGB, red: 0.64, green: 0.80, blue: 0.96, opacity: frostedOpacity * (0.18 + 0.30 * motion)))
+                }
+                let barGrad = Gradient(stops: [
+                    .init(color: Color(.sRGB, red: 0.90, green: 0.95, blue: 1.0, opacity: min(1.0, frostedOpacity + 0.10)), location: 0.0),
+                    .init(color: Color(.sRGB, red: 0.62, green: 0.76, blue: 0.90, opacity: frostedOpacity * 0.76), location: 1.0)
+                ])
+                innerCtx.fill(
+                    Path(roundedRect: barRect, cornerRadius: barW * 0.5, style: .continuous),
+                    with: .linearGradient(barGrad, startPoint: CGPoint(x: barRect.midX, y: barRect.minY), endPoint: CGPoint(x: barRect.midX, y: barRect.maxY))
+                )
 
             case .glowIntensity:
                 let tickH = (3.8 + 7.8 * v) * (0.78 + 0.22 * energy) + 1.4 * motion
@@ -466,6 +489,28 @@ struct ThumbParameterIcon: View {
             VerticalExpandArrowPath()
                 .stroke(Color.white.opacity(0.96), style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
                 .frame(width: 8.5, height: 12.5)
+
+        case .backgroundOpacity:
+            ZStack {
+                RoundedRectangle(cornerRadius: 1.6, style: .continuous)
+                    .fill(Color.white.opacity(0.18))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 1.6, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.56), lineWidth: 1.0)
+                    )
+                    .frame(width: 7.2, height: 7.2)
+                    .offset(x: 1.8, y: 1.8)
+
+                RoundedRectangle(cornerRadius: 1.6, style: .continuous)
+                    .fill(Color.white.opacity(0.20 + 0.72 * norm))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 1.6, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.96), lineWidth: 1.2)
+                    )
+                    .frame(width: 7.2, height: 7.2)
+                    .offset(x: -1.8, y: -1.8)
+            }
+            .frame(width: 12.5, height: 12.5)
 
         case .glowIntensity:
             ZStack {

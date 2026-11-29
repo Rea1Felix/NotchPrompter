@@ -79,6 +79,13 @@ public final class TeleprompterCoordinator {
         }
     }
 
+    public var stepHotKeyPreset: StepHotKeyPreset = .controlShiftArrows {
+        didSet {
+            guard stepHotKeyPreset != oldValue else { return }
+            applyStepHotKeyPreset(stepHotKeyPreset)
+        }
+    }
+
     public var excludeFromCaptureAuxiliary: Bool = false {
         didSet { panelController.excludeFromCapture = excludeFromCaptureAuxiliary }
     }
@@ -86,6 +93,9 @@ public final class TeleprompterCoordinator {
     public private(set) var statusMessage: String = "尚未開始提詞，請先確認麥克風與語言模型狀態。"
     public private(set) var hotKeyStatusMessage: String = ""
     public private(set) var hotKeyRegistered: Bool = false
+    public private(set) var stepHotKeyStatusMessage: String = ""
+    public private(set) var stepHotKeyRegistered: Bool = false
+    public private(set) var currentOverlayHeight: CGFloat = OverlaySizeLimits.defaultHeight
     public private(set) var audioLevel: Float = 0
     public private(set) var engineState: SpeechEngineState = .idle
     public private(set) var isStartingVoice: Bool = false
@@ -156,6 +166,7 @@ public final class TeleprompterCoordinator {
         bindPanelCallbacks(controller)
         setupSpeechCallbacks()
         applyHotKeyPreset(self.hotKeyPreset)
+        applyStepHotKeyPreset(self.stepHotKeyPreset)
     }
 
     // MARK: - Preflight & Permissions
@@ -230,6 +241,16 @@ public final class TeleprompterCoordinator {
         hotKeyStatusMessage = result.statusMessage
     }
 
+    public func applyStepHotKeyPreset(_ preset: StepHotKeyPreset) {
+        let result = hotKeyManager.registerStepHotKeys(
+            preset: preset,
+            onPrevious: { [weak self] in self?.handleGlobalStepPreviousHotKey() },
+            onNext: { [weak self] in self?.handleGlobalStepNextHotKey() }
+        )
+        stepHotKeyRegistered = result.isRegistered
+        stepHotKeyStatusMessage = result.statusMessage
+    }
+
     public func increaseFontSize() { appearance.increaseFontSize() }
     public func decreaseFontSize() { appearance.decreaseFontSize() }
 
@@ -253,6 +274,7 @@ public final class TeleprompterCoordinator {
         guard abs(targetHeight - lastMeasuredOverlayHeight) > 0.5 else { return }
         lastMeasuredOverlayHeight = targetHeight
         panelController.updateSize(CGSize(width: appearance.panelWidth, height: targetHeight))
+        currentOverlayHeight = panelController.currentVisualHeight
     }
 
     // MARK: - Prompter Lifecycle
@@ -349,7 +371,7 @@ public final class TeleprompterCoordinator {
         matcher.setLocked(true)
         isOverlayHovered = false
         panelController.hide()
-        hotKeyManager.unregister()
+        hotKeyManager.unregisterAll()
         Task { [speechEngine] in await speechEngine.stop() }
     }
 
@@ -549,6 +571,7 @@ public final class TeleprompterCoordinator {
             maxHeight: overlayMaxAllowedHeight
         )
         lastMeasuredOverlayHeight = panelController.currentVisualHeight
+        currentOverlayHeight = lastMeasuredOverlayHeight
     }
 
     private func refreshOverlayLayoutIfVisible() {
@@ -560,6 +583,17 @@ public final class TeleprompterCoordinator {
             maxHeight: overlayMaxAllowedHeight
         )
         lastMeasuredOverlayHeight = panelController.currentVisualHeight
+        currentOverlayHeight = lastMeasuredOverlayHeight
+    }
+
+    private func handleGlobalStepPreviousHotKey() {
+        guard !sentences.isEmpty, isSessionActive || isOverlayVisible else { return }
+        stepPrevious()
+    }
+
+    private func handleGlobalStepNextHotKey() {
+        guard !sentences.isEmpty, isSessionActive || isOverlayVisible else { return }
+        stepNext()
     }
 
     private func handleScriptTextChanged() {

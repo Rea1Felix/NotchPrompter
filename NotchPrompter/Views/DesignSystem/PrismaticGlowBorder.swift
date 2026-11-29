@@ -128,38 +128,43 @@ public struct PrismaticGlowContainer<Content: View>: View {
                         let underCenterY = (h + underSide - underTop) * 0.5
 
                         if hasGlowEnabled,
-                           let unifiedShader = MetalShaderRegistry.prismaticUnified,
-                           resolvedFill.opacity >= 0.99 {
-                            ZStack {
-                                // Static shaped surface fallback for CPU snapshot APIs (e.g. NSHostingView.cacheDisplay)
-                                // that skip GPU colorEffect; occluded cleanly by opaque interior in live Metal renders.
-                                PrismaticSurfaceFillView(
-                                    shape: shape,
-                                    fillColor: fillColor,
-                                    showTopSheen: showTopSheen,
-                                    isActive: isActive,
-                                    size: CGSize(width: w, height: h)
-                                )
-                                .equatable()
+                           let unifiedShader = MetalShaderRegistry.prismaticUnified {
+                            let unifiedLayer = PrismaticUnifiedTimelineLayer(
+                                shader: unifiedShader,
+                                cardRect: CGRect(x: underSide, y: underTop, width: w, height: h),
+                                shape: shape,
+                                fillColor: resolvedFill,
+                                showTopSheen: showTopSheen,
+                                glowIntensity: glowIntensity,
+                                speed: speed,
+                                isActive: isActive,
+                                audioBoost: audioBoost,
+                                manualPhase: manualPhase,
+                                reduceMotion: reduceMotion,
+                                shouldRunTimeline: shouldRunTimeline,
+                                pulseEndDate: pulseEndDate,
+                                animationOrigin: animationOrigin
+                            )
+                            .frame(width: underW, height: underH)
+                            .position(x: w * 0.5, y: underCenterY)
 
-                                PrismaticUnifiedTimelineLayer(
-                                    shader: unifiedShader,
-                                    cardRect: CGRect(x: underSide, y: underTop, width: w, height: h),
-                                    shape: shape,
-                                    fillColor: resolvedFill,
-                                    showTopSheen: showTopSheen,
-                                    glowIntensity: glowIntensity,
-                                    speed: speed,
-                                    isActive: isActive,
-                                    audioBoost: audioBoost,
-                                    manualPhase: manualPhase,
-                                    reduceMotion: reduceMotion,
-                                    shouldRunTimeline: shouldRunTimeline,
-                                    pulseEndDate: pulseEndDate,
-                                    animationOrigin: animationOrigin
-                                )
-                                .frame(width: underW, height: underH)
-                                .position(x: w * 0.5, y: underCenterY)
+                            if resolvedFill.opacity >= 0.99 {
+                                ZStack {
+                                    // Static shaped surface fallback for CPU snapshot APIs (e.g. NSHostingView.cacheDisplay)
+                                    // that skip GPU colorEffect; occluded cleanly by opaque interior in live Metal renders.
+                                    PrismaticSurfaceFillView(
+                                        shape: shape,
+                                        fillColor: fillColor,
+                                        showTopSheen: showTopSheen,
+                                        isActive: isActive,
+                                        size: CGSize(width: w, height: h)
+                                    )
+                                    .equatable()
+
+                                    unifiedLayer
+                                }
+                            } else {
+                                unifiedLayer
                             }
                         } else if hasGlowEnabled {
                             TimelineView(.animation(minimumInterval: 1.0 / 36.0, paused: !shouldRunTimeline)) { timeline in
@@ -527,11 +532,13 @@ private struct PrismaticUnifiedTimelineLayer: View {
             Float(shape.bottomCornerRadius),
             Float(shape.floatingCornerRadius)
         )
+        let fillAlpha = max(Float(0.0), min(Float(1.0), fillColor.opacity))
+        let encodedFillW: Float = fillAlpha <= 0.0001 ? 0.0 : (showTopSheen ? fillAlpha : -fillAlpha)
         let fillArg = Shader.Argument.float4(
             fillColor.red,
             fillColor.green,
             fillColor.blue,
-            showTopSheen ? 1.0 : 0.0
+            encodedFillW
         )
 
         TimelineView(.animation(minimumInterval: 1.0 / 36.0, paused: !shouldRunTimeline)) { timeline in

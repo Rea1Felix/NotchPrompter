@@ -102,6 +102,24 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
         resetProgressItem.isEnabled = !coordinator.sentences.isEmpty
         menu.addItem(resetProgressItem)
 
+        let prevSentenceItem = NSMenuItem(
+            title: "上一句（\(coordinator.stepHotKeyPreset.previousTitle)）",
+            action: #selector(stepPreviousAction),
+            keyEquivalent: ""
+        )
+        prevSentenceItem.target = self
+        prevSentenceItem.isEnabled = !coordinator.sentences.isEmpty && !(coordinator.currentIndex == 0 && !coordinator.isCompleted)
+        menu.addItem(prevSentenceItem)
+
+        let nextSentenceItem = NSMenuItem(
+            title: "下一句（\(coordinator.stepHotKeyPreset.nextTitle)）",
+            action: #selector(stepNextAction),
+            keyEquivalent: ""
+        )
+        nextSentenceItem.target = self
+        nextSentenceItem.isEnabled = !coordinator.sentences.isEmpty && !coordinator.isCompleted
+        menu.addItem(nextSentenceItem)
+
         let resetPositionItem = NSMenuItem(
             title: "回到瀏海下方",
             action: #selector(resetPositionAction),
@@ -147,6 +165,14 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
 
     @objc private func resetProgressAction() {
         coordinator.resetToStart()
+    }
+
+    @objc private func stepPreviousAction() {
+        coordinator.stepPrevious()
+    }
+
+    @objc private func stepNextAction() {
+        coordinator.stepNext()
     }
 
     @objc private func resetPositionAction() {

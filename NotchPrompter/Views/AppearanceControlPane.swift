@@ -64,7 +64,8 @@ struct AppearanceControlPane: View {
             hotKeyLabel: coordinator.hotKeyPreset.displayTitle,
             hasNotch: coordinator.selectedScreenHasNotch,
             isVoiceFollowing: coordinator.isVoiceFollowing,
-            isPaused: coordinator.isPaused
+            isPaused: coordinator.isPaused,
+            liveOverlayHeight: coordinator.isOverlayVisible ? coordinator.currentOverlayHeight : nil
         )
     }
 
@@ -100,6 +101,14 @@ struct AppearanceControlPane: View {
         let panelHeightBinding = Binding<Double>(
             get: { Double(coordinator.appearance.panelHeight) },
             set: { coordinator.appearance.panelHeight = CGFloat(($0 / 4.0).rounded() * 4.0) }
+        )
+        let autoHeightBinding = Binding<Bool>(
+            get: { coordinator.appearance.overflowMode == .autoExpandHeight },
+            set: { coordinator.appearance.overflowMode = $0 ? .autoExpandHeight : .autoFitText }
+        )
+        let opacityBinding = Binding<Double>(
+            get: { coordinator.appearance.backgroundOpacity * 100.0 },
+            set: { coordinator.appearance.backgroundOpacity = ($0 / 5.0).rounded() * 0.05 }
         )
         let glowBinding = Binding<Double>(
             get: { coordinator.appearance.glow.effectiveMultiplier * 100.0 },
@@ -187,10 +196,7 @@ struct AppearanceControlPane: View {
                     }
                     .zIndex(3)
 
-                    sliderRow(
-                        label: "視窗高度",
-                        valueText: "\(Int(coordinator.appearance.panelHeight)) px"
-                    ) {
+                    sliderWithTrailing(label: "視窗高度") {
                         LiquidGlassParameterSlider(
                             value: panelHeightBinding,
                             in: Double(OverlaySizeLimits.minHeight)...Double(OverlaySizeLimits.maxHeight),
@@ -199,15 +205,33 @@ struct AppearanceControlPane: View {
                             accessibilityLabel: "視窗高度",
                             valueFormatter: { "\(Int($0.rounded())) px" }
                         )
+                    } trailing: {
+                        ObsidianGlassSwitch(
+                            isOn: autoHeightBinding,
+                            onLabel: "自動",
+                            offLabel: "固定",
+                            accessibilityLabel: "自動調整視窗高度"
+                        )
+                        .help("開啟：單句過長自動增高；關閉：固定高度並縮字")
                     }
                     .zIndex(4)
 
-                    HStack(spacing: 8) {
-                        Text("發光邊框")
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(Color.white.opacity(0.72))
-                            .frame(width: 54, alignment: .leading)
+                    sliderRow(
+                        label: "視窗透明",
+                        valueText: "\(Int((coordinator.appearance.backgroundOpacity * 100).rounded()))%"
+                    ) {
+                        LiquidGlassParameterSlider(
+                            value: opacityBinding,
+                            in: 20...100,
+                            step: 5,
+                            kind: .backgroundOpacity,
+                            accessibilityLabel: "視窗透明度",
+                            valueFormatter: { "\(Int($0.rounded()))%" }
+                        )
+                    }
+                    .zIndex(5)
 
+                    sliderWithTrailing(label: "發光邊框") {
                         LiquidGlassParameterSlider(
                             value: glowBinding,
                             in: 0...100,
@@ -216,19 +240,15 @@ struct AppearanceControlPane: View {
                             accessibilityLabel: "發光邊框",
                             valueFormatter: { $0 < 0.5 ? "關閉" : "\(Int($0.rounded()))%" }
                         )
-
-                        HStack {
-                            Spacer(minLength: 0)
-                            ObsidianGlassSwitch(
-                                isOn: glowEnabledBinding,
-                                accessibilityLabel: "開關發光邊框"
-                            )
-                        }
-                        .frame(width: 50, alignment: .trailing)
+                    } trailing: {
+                        ObsidianGlassSwitch(
+                            isOn: glowEnabledBinding,
+                            accessibilityLabel: "開關發光邊框"
+                        )
                     }
-                    .zIndex(5)
+                    .zIndex(6)
                 }
-                .zIndex(6)
+                .zIndex(7)
 
                 Rectangle()
                     .fill(Color.white.opacity(0.07))
@@ -251,24 +271,6 @@ struct AppearanceControlPane: View {
                         title: "右側：下一段",
                         isOn: $coordinator.appearance.context.showNextContext
                     )
-                }
-
-                // 長文顯示模式切換
-                HStack(spacing: 8) {
-                    Text("長文顯示")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(Color.white.opacity(0.72))
-
-                    Spacer(minLength: 6)
-
-                    ObsidianGlassSegmentedControl(
-                        selection: $coordinator.appearance.overflowMode,
-                        options: OverlayOverflowMode.allCases,
-                        isCompact: true,
-                        helpForOption: { $0.helpText },
-                        titleForOption: { $0.displayTitle }
-                    )
-                    .fixedSize()
                 }
 
                 // 顯示螢幕一鍵切換
@@ -301,6 +303,23 @@ struct AppearanceControlPane: View {
                     ObsidianGlassSegmentedControl(
                         selection: $coordinator.hotKeyPreset,
                         options: HideHotKeyPreset.allCases,
+                        isCompact: true,
+                        titleForOption: { $0.displayTitle }
+                    )
+                    .fixedSize()
+                }
+
+                // 上／下一句全域快捷鍵切換
+                HStack(spacing: 8) {
+                    Text("上／下一句")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Color.white.opacity(0.72))
+
+                    Spacer(minLength: 6)
+
+                    ObsidianGlassSegmentedControl(
+                        selection: $coordinator.stepHotKeyPreset,
+                        options: StepHotKeyPreset.allCases,
                         isCompact: true,
                         titleForOption: { $0.displayTitle }
                     )
@@ -350,6 +369,12 @@ struct AppearanceControlPane: View {
                         .font(.system(size: 10.5))
                         .foregroundStyle(obsidianRed)
                 }
+
+                if !coordinator.stepHotKeyRegistered && !coordinator.stepHotKeyStatusMessage.isEmpty {
+                    Text(coordinator.stepHotKeyStatusMessage)
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(obsidianRed)
+                }
             }
         }
     }
@@ -359,17 +384,25 @@ struct AppearanceControlPane: View {
         valueText: String,
         @ViewBuilder slider: () -> SliderView
     ) -> some View {
+        sliderWithTrailing(label: label, slider: slider) {
+            Text(valueText)
+                .font(ObsidianGlassFont.slashedZeroMono(size: 11, weight: .medium))
+                .foregroundStyle(Color.white.opacity(0.70))
+        }
+    }
+
+    private func sliderWithTrailing<SliderView: View, TrailingView: View>(
+        label: String,
+        @ViewBuilder slider: () -> SliderView,
+        @ViewBuilder trailing: () -> TrailingView
+    ) -> some View {
         HStack(spacing: 8) {
             Text(label)
                 .font(.system(size: 11.5))
                 .foregroundStyle(Color.white.opacity(0.72))
                 .frame(width: 54, alignment: .leading)
-
             slider()
-
-            Text(valueText)
-                .font(ObsidianGlassFont.slashedZeroMono(size: 11, weight: .medium))
-                .foregroundStyle(Color.white.opacity(0.70))
+            trailing()
                 .frame(width: 50, alignment: .trailing)
         }
     }

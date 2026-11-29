@@ -36,7 +36,7 @@ public struct PrompterOverlayView: View {
 
         PrismaticGlowContainer(
             shape: NotchFusedShape(docked: isDocked),
-            fillColor: .black,
+            fillColor: Color.black.opacity(coordinator.appearance.backgroundOpacity),
             glowIntensity: effectiveGlow,
             speed: hasLiveMotion ? PrismaticGlowTiming.defaultSpeed : 0.0,
             isActive: isGlowActive,
@@ -362,6 +362,7 @@ public struct PrompterOverlayView: View {
         let showRight = appearance.context.showNextContext
         let wingFontSize = max(9.0, min(appearance.fontSize * 0.65, appearance.fontSize - 1.0))
         let shouldFitScale = fitScaleFactor != nil
+        let legibilityShadow: Color = appearance.backgroundOpacity < 0.85 ? Color.black.opacity(0.65) : .clear
         let layout = OverlayColumnLayout.compute(
             stageWidth: stageWidth,
             preferredCenterWidth: appearance.primaryColumnWidth,
@@ -383,7 +384,8 @@ public struct PrompterOverlayView: View {
                     opacity: reading.hasPrevious ? 0.46 : 0.22,
                     width: layout.leftWingWidth,
                     shouldFitScale: shouldFitScale,
-                    stageHeightBudget: stageHeightBudget
+                    stageHeightBudget: stageHeightBudget,
+                    shadowColor: legibilityShadow
                 )
                 columnHairline.padding(.horizontal, 10)
             }
@@ -393,7 +395,8 @@ public struct PrompterOverlayView: View {
                 fontSize: appearance.fontSize,
                 width: layout.centerWidth,
                 fitScaleFactor: fitScaleFactor,
-                stageHeightBudget: stageHeightBudget
+                stageHeightBudget: stageHeightBudget,
+                shadowColor: legibilityShadow
             )
 
             if showRight {
@@ -405,7 +408,8 @@ public struct PrompterOverlayView: View {
                     opacity: 0.48,
                     width: layout.rightWingWidth,
                     shouldFitScale: shouldFitScale,
-                    stageHeightBudget: stageHeightBudget
+                    stageHeightBudget: stageHeightBudget,
+                    shadowColor: legibilityShadow
                 )
             }
 
@@ -422,13 +426,15 @@ public struct PrompterOverlayView: View {
         fontSize: CGFloat,
         width: CGFloat,
         fitScaleFactor: CGFloat?,
-        stageHeightBudget: CGFloat?
+        stageHeightBudget: CGFloat?,
+        shadowColor: Color
     ) -> some View {
         let baseText = Text(reading.currentText)
             .id(reading.safeIndex)
             .font(.system(size: fontSize, weight: .semibold))
             .foregroundStyle(.white)
             .multilineTextAlignment(.center)
+            .shadow(color: shadowColor, radius: 2, y: 1)
             .transition(.opacity)
             .animation(.easeOut(duration: 0.16), value: reading.safeIndex)
 
@@ -454,7 +460,8 @@ public struct PrompterOverlayView: View {
         opacity: Double,
         width: CGFloat,
         shouldFitScale: Bool,
-        stageHeightBudget: CGFloat?
+        stageHeightBudget: CGFloat?,
+        shadowColor: Color
     ) -> some View {
         let baseText = Text(text)
             .font(.system(size: wingFontSize, weight: .regular))
@@ -463,6 +470,7 @@ public struct PrompterOverlayView: View {
             .lineLimit(5)
             .truncationMode(.tail)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .shadow(color: shadowColor, radius: 2, y: 1)
 
         let column = VStack(alignment: .leading, spacing: 2) {
             Text(label)
@@ -500,7 +508,7 @@ public struct PrompterOverlayView: View {
         HStack(spacing: 6) {
             ObsidianGlassIconButton(
                 systemName: "chevron.left",
-                helpText: "上一句",
+                helpText: "上一句（\(coordinator.stepHotKeyPreset.previousTitle)）",
                 size: 26,
                 isDisabled: coordinator.sentences.isEmpty || (coordinator.currentIndex == 0 && !coordinator.isCompleted)
             ) { coordinator.stepPrevious() }
@@ -521,7 +529,7 @@ public struct PrompterOverlayView: View {
 
             ObsidianGlassIconButton(
                 systemName: "chevron.right",
-                helpText: "下一句",
+                helpText: "下一句（\(coordinator.stepHotKeyPreset.nextTitle)）",
                 size: 26,
                 isDisabled: coordinator.sentences.isEmpty || coordinator.isCompleted
             ) { coordinator.stepNext() }

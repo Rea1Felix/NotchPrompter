@@ -479,9 +479,13 @@ inline half4 prismaticGlowImpl(
     if (isDocked && p.y < 0.0) {
         insideMask = 0.0;
     }
+    float outsideMask = 1.0 - insideMask;
+
+    bool showSheen = fillInfo.w > 0.0;
+    float fillAlpha = clamp(abs(fillInfo.w), 0.0, 1.0);
 
     float3 surfaceRGB = fillInfo.rgb;
-    if (fillInfo.w > 0.5 && insideMask > 0.001) {
+    if (showSheen && insideMask > 0.001) {
         float yFrac = clamp(p.y / h, 0.0, 1.0);
         float sheen = 0.0;
         if (yFrac < 0.22) {
@@ -495,12 +499,16 @@ inline half4 prismaticGlowImpl(
     float rimFade = isDocked ? ((p.y < 0.0) ? 0.0 : smoothstep(0.0, 2.0, p.y)) : 1.0;
     float rimStroke = smoothstep(0.90, 0.15, abs(cs.d)) * rimFade;
     float rimOpacity = isActive ? 0.10 : 0.14;
-    surfaceRGB = clamp(surfaceRGB + float3(rimOpacity * rimStroke), 0.0, 1.0);
+    float rimVal = rimOpacity * rimStroke;
+
+    surfaceRGB = clamp(surfaceRGB, 0.0, 1.0);
+    float glassAlpha = insideMask * fillAlpha;
+    float3 glassPremul = surfaceRGB * glassAlpha;
 
     if (scale <= 0.0005) {
-        float a = insideMask + (1.0 - insideMask) * rimOpacity * rimStroke;
-        float3 premul = mix(float3(rimOpacity * rimStroke), surfaceRGB, insideMask);
-        return half4(half3(premul), half(clamp(a, 0.0, 1.0)));
+        float3 outRGB = glassPremul + float3(rimVal) * (1.0 - glassPremul);
+        float outAlpha = clamp(glassAlpha + rimVal - glassAlpha * rimVal, 0.0, 1.0);
+        return half4(half3(outRGB), half(outAlpha));
     }
 
     DockedBezelFade bezel = computeDockedBezelFade(isDocked, p, h);
@@ -511,8 +519,11 @@ inline half4 prismaticGlowImpl(
     GlowContribution under = evalUnderFill(cs, phase, timeSeconds, scale, bezel.under);
     GlowContribution over = evalOverFill(cs, phase, timeSeconds, scale, bezel.over);
 
-    float3 baseRGB = mix(under.rgb, surfaceRGB, insideMask);
-    float baseAlpha = mix(under.alpha, 1.0, insideMask);
+    // Mask under-glow strictly outside the glass card so translucent interiors never pick up murky bleed.
+    float3 baseRGB = under.rgb * outsideMask + glassPremul;
+    float baseAlpha = clamp(under.alpha * outsideMask + glassAlpha, 0.0, 1.0);
+    baseRGB = clamp(baseRGB + float3(rimVal) * (1.0 - baseRGB), 0.0, 1.0);
+    baseAlpha = clamp(baseAlpha + rimVal - baseAlpha * rimVal, 0.0, 1.0);
 
     float3 outRGB = baseRGB + over.rgb - baseRGB * over.rgb;
     float outAlpha = clamp(baseAlpha + over.alpha - baseAlpha * over.alpha, 0.0, 1.0);

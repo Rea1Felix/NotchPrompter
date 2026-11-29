@@ -10,6 +10,7 @@ public struct LiveNotchPreviewCard: View {
     private let hasNotch: Bool
     private let isVoiceFollowing: Bool
     private let isPaused: Bool
+    private let liveOverlayHeight: CGFloat?
     private let manualPhase: Double?
 
     public init(
@@ -19,6 +20,7 @@ public struct LiveNotchPreviewCard: View {
         hasNotch: Bool = true,
         isVoiceFollowing: Bool,
         isPaused: Bool,
+        liveOverlayHeight: CGFloat? = nil,
         manualPhase: Double? = nil
     ) {
         self.appearance = appearance
@@ -27,6 +29,7 @@ public struct LiveNotchPreviewCard: View {
         self.hasNotch = hasNotch
         self.isVoiceFollowing = isVoiceFollowing
         self.isPaused = isPaused
+        self.liveOverlayHeight = liveOverlayHeight
         self.manualPhase = manualPhase
     }
 
@@ -83,15 +86,15 @@ public struct LiveNotchPreviewCard: View {
     }
 
     private func safeViewportCeiling(for viewportHeight: CGFloat) -> CGFloat {
-        max(72.0, viewportHeight - (hasNotch ? 28.0 : 40.0))
+        max(52.0, viewportHeight - (hasNotch ? 20.0 : 32.0))
     }
 
     private func resolvedPreviewHeight(for viewportHeight: CGFloat) -> CGFloat {
         let span = max(1.0, OverlaySizeLimits.maxHeight - OverlaySizeLimits.minHeight)
         let heightRatio = min(1.0, max(0.0, (appearance.panelHeight - OverlaySizeLimits.minHeight) / span))
         let safeCeiling = safeViewportCeiling(for: viewportHeight)
-        let minHeight = min(72.0, safeCeiling)
-        let maxHeight = min(168.0, safeCeiling)
+        let minHeight = min(52.0, safeCeiling)
+        let maxHeight = min(148.0, safeCeiling)
         return minHeight + heightRatio * max(0.0, maxHeight - minHeight)
     }
 
@@ -172,9 +175,12 @@ public struct LiveNotchPreviewCard: View {
         GeometryReader { proxy in
             let previewWidth = resolvedPreviewWidth(for: proxy.size.width)
             let basePreviewHeight = resolvedPreviewHeight(for: proxy.size.height)
-            let maxExpandCeiling = safeViewportCeiling(for: proxy.size.height)
+            let safeCeiling = safeViewportCeiling(for: proxy.size.height)
             let isAutoExpand = appearance.overflowMode == .autoExpandHeight
-            let stageCeiling = max(36.0, (isAutoExpand ? maxExpandCeiling : basePreviewHeight) - 22.0)
+            let scale = previewWidth / max(1.0, appearance.panelWidth)
+            let liveScaled = liveOverlayHeight.map { $0 * scale } ?? 0
+            let expandFloor = min(safeCeiling, max(basePreviewHeight, liveScaled))
+            let autoFitStageCeiling = max(22.0, basePreviewHeight - (hasNotch ? 25.0 : 29.0))
 
             ZStack(alignment: .top) {
                 // Obsidian Studio Stage (#05070A -> #0B1018 -> #06080C) + cool slate-blue horizon
@@ -198,6 +204,9 @@ public struct LiveNotchPreviewCard: View {
                     startRadius: 8,
                     endRadius: 240
                 )
+
+                // Subtle diagonal specular sweep + delicate horizon rules to demonstrate glass translucency
+                studioGlassBackdrop
 
                 // Subtle simulated macOS menu bar along top bezel
                 HStack(spacing: 6) {
@@ -224,26 +233,28 @@ public struct LiveNotchPreviewCard: View {
                             bottomCornerRadius: 18,
                             floatingCornerRadius: 15
                         ),
-                        fillColor: .black,
+                        fillColor: Color.black.opacity(appearance.backgroundOpacity),
                         glowIntensity: effectiveGlow,
                         isActive: effectiveGlow > GlowConfiguration.offThreshold,
                         manualPhase: manualPhase ?? (isActivelyFollowing ? nil : 0.08),
                         showTopSheen: true,
                         glowBleedPadding: 40
                     ) {
-                        VStack(spacing: 2) {
-                            topEarRow(previewWidth: previewWidth)
-                            readingStage(
-                                previewWidth: previewWidth,
-                                maxStageHeight: stageCeiling
-                            )
+                        ClampedHeightLayout(
+                            minHeight: isAutoExpand ? expandFloor : basePreviewHeight,
+                            maxHeight: isAutoExpand ? safeCeiling : basePreviewHeight,
+                            constrainChildHeight: !isAutoExpand
+                        ) {
+                            VStack(spacing: 2) {
+                                topEarRow(previewWidth: previewWidth)
+                                readingStage(
+                                    previewWidth: previewWidth,
+                                    maxStageHeight: isAutoExpand ? nil : autoFitStageCeiling
+                                )
+                            }
                         }
                         .frame(width: previewWidth)
-                        .frame(
-                            minHeight: basePreviewHeight,
-                            maxHeight: isAutoExpand ? maxExpandCeiling : basePreviewHeight,
-                            alignment: .top
-                        )
+                        .clipped()
                     }
                     .padding(.top, hasNotch ? 0 : 16)
 
@@ -256,7 +267,7 @@ public struct LiveNotchPreviewCard: View {
                 .animation(.spring(response: 0.30, dampingFraction: 0.85), value: hasNotch)
             }
         }
-        .frame(minHeight: 168, maxHeight: .infinity)
+        .frame(minHeight: 136, maxHeight: .infinity)
         .frame(maxWidth: .infinity)
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(
@@ -328,7 +339,7 @@ public struct LiveNotchPreviewCard: View {
     }
 
     @ViewBuilder
-    private func readingStage(previewWidth: CGFloat, maxStageHeight: CGFloat) -> some View {
+    private func readingStage(previewWidth: CGFloat, maxStageHeight: CGFloat?) -> some View {
         let sidePadding: CGFloat = hasNotch ? 13 : 11
         let stageWidth = max(120, previewWidth - sidePadding * 2)
         let realStageWidth = max(180, appearance.panelWidth - 48.0)
@@ -352,7 +363,7 @@ public struct LiveNotchPreviewCard: View {
         let centerW = realLayout.centerWidth * scaleRatio
         let rightWingW = realLayout.rightWingWidth * scaleRatio
         let trailingEmptyW = realLayout.trailingEmptyWidth * scaleRatio
-        let isAutoExpand = appearance.overflowMode == .autoExpandHeight
+        let isAutoExpand = maxStageHeight == nil
 
         HStack(alignment: .top, spacing: 0) {
             if leadingEmptyW > 0.5 {
@@ -423,10 +434,45 @@ public struct LiveNotchPreviewCard: View {
             }
         }
         .frame(width: stageWidth, alignment: .top)
-        .frame(maxHeight: maxStageHeight, alignment: .top)
-        .clipped()
         .padding(.horizontal, sidePadding)
         .padding(.bottom, 7)
+    }
+
+    private var studioGlassBackdrop: some View {
+        ZStack {
+            LinearGradient(
+                stops: [
+                    .init(color: .clear, location: 0.0),
+                    .init(color: Color(red: 0.44, green: 0.68, blue: 0.96).opacity(0.11), location: 0.36),
+                    .init(color: Color.white.opacity(0.055), location: 0.50),
+                    .init(color: Color(red: 0.38, green: 0.58, blue: 0.86).opacity(0.07), location: 0.66),
+                    .init(color: .clear, location: 1.0)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+
+            VStack(spacing: 24) {
+                studioHorizonRule(opacity: 0.055)
+                studioHorizonRule(opacity: 0.095)
+                studioHorizonRule(opacity: 0.050)
+            }
+            .padding(.top, 36)
+        }
+        .allowsHitTesting(false)
+    }
+
+    private func studioHorizonRule(opacity: Double) -> some View {
+        Rectangle()
+            .fill(
+                LinearGradient(
+                    colors: [.clear, Color.white.opacity(opacity), .clear],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+            )
+            .frame(height: 0.5)
+            .padding(.horizontal, 24)
     }
 
     private var miniHairline: some View {
@@ -457,17 +503,68 @@ public struct LiveNotchPreviewCard: View {
         }
     }
 
+    private var leftFooterMetrics: String {
+        let w = Int(appearance.panelWidth.rounded())
+        let h = Int(appearance.panelHeight.rounded())
+        var sizePart = "視窗 \(w)×\(h)"
+        if let liveOverlayHeight, Int(liveOverlayHeight.rounded()) > h + 2 {
+            sizePart += "→\(Int(liveOverlayHeight.rounded()))"
+        }
+        var parts = [
+            "字級 \(Int(appearance.fontSize.rounded())) pt",
+            "主稿 \(Int(appearance.primaryColumnWidth.rounded())) px",
+            sizePart
+        ]
+        let opacityPct = Int((appearance.backgroundOpacity * 100).rounded())
+        if opacityPct < 100 {
+            parts.append("透明 \(opacityPct)%")
+        }
+        return parts.joined(separator: " · ")
+    }
+
     private var footerRow: some View {
-        HStack {
-            Text("字級 \(Int(appearance.fontSize)) pt · 主稿 \(Int(appearance.primaryColumnWidth)) px · 視窗 \(Int(appearance.panelWidth))×\(Int(appearance.panelHeight))")
-                .font(ObsidianGlassFont.slashedZeroMono(size: 10.0, weight: .medium))
+        let heightModeLabel = appearance.overflowMode == .autoExpandHeight ? "自動高度" : "固定高度"
+        return HStack(spacing: 4) {
+            Text(leftFooterMetrics)
+                .font(ObsidianGlassFont.slashedZeroMono(size: 9.5, weight: .medium))
                 .foregroundStyle(ObsidianGlassPalette.emissiveSilver.opacity(0.62))
                 .lineLimit(1)
-            Spacer(minLength: 6)
-            Text("\(appearance.overflowMode.displayTitle) · \(hasNotch ? "貼合瀏海" : "無瀏海懸浮")")
-                .font(.system(size: 10.0))
+                .minimumScaleFactor(0.82)
+                .allowsTightening(true)
+            Spacer(minLength: 4)
+            Text("\(heightModeLabel) · \(hasNotch ? "貼合瀏海" : "無瀏海懸浮")")
+                .font(.system(size: 9.5))
                 .foregroundStyle(Color.white.opacity(0.44))
                 .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+        }
+    }
+
+    private struct ClampedHeightLayout: Layout {
+        let minHeight: CGFloat
+        let maxHeight: CGFloat
+        let constrainChildHeight: Bool
+
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            guard let child = subviews.first else {
+                return CGSize(width: proposal.width ?? 0, height: minHeight)
+            }
+            let targetProposal = ProposedViewSize(
+                width: proposal.width,
+                height: constrainChildHeight ? maxHeight : nil
+            )
+            let measured = child.sizeThatFits(targetProposal)
+            let clampedH = min(maxHeight, max(minHeight, measured.height))
+            return CGSize(width: proposal.width ?? measured.width, height: clampedH)
+        }
+
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+            guard let child = subviews.first else { return }
+            let childProposal = ProposedViewSize(
+                width: bounds.width,
+                height: constrainChildHeight ? bounds.height : nil
+            )
+            child.place(at: CGPoint(x: bounds.minX, y: bounds.minY), anchor: .topLeading, proposal: childProposal)
         }
     }
 
