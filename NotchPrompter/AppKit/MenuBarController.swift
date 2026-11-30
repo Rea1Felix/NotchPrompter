@@ -1,8 +1,6 @@
 import AppKit
 import Foundation
 
-/// Owns the macOS status bar item and builds its dynamic Traditional Chinese menu
-/// on demand without requiring the main window to stay open.
 @MainActor
 public final class MenuBarController: NSObject, NSMenuDelegate {
     private let statusItem: NSStatusItem
@@ -76,7 +74,7 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
 
         if coordinator.isVoiceFollowing && !coordinator.isPaused {
             let pauseItem = NSMenuItem(
-                title: "暫停跟讀",
+                title: "暫停跟讀（\(coordinator.voiceFollowHotKeyPreset.displayTitle)）",
                 action: #selector(pauseVoiceFollowAction),
                 keyEquivalent: ""
             )
@@ -84,7 +82,7 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
             menu.addItem(pauseItem)
         } else {
             let resumeItem = NSMenuItem(
-                title: "繼續語音跟讀",
+                title: "繼續語音跟讀（\(coordinator.voiceFollowHotKeyPreset.displayTitle)）",
                 action: #selector(resumeVoiceFollowAction),
                 keyEquivalent: ""
             )
@@ -148,7 +146,7 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     @objc private func showOverlayAction() {
-        coordinator.showOverlayFromMenuBar()
+        coordinator.restoreOverlayPaused()
     }
 
     @objc private func hideOverlayAction() {

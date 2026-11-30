@@ -1,7 +1,6 @@
 import Carbon.HIToolbox
 import Foundation
 
-/// Presets for the global hide-teleprompter shortcut (registered via Carbon HIToolbox without Accessibility permission).
 public enum HideHotKeyPreset: String, CaseIterable, Identifiable, Sendable {
     case controlShiftH
     case controlOptionH
@@ -34,7 +33,6 @@ public enum HideHotKeyPreset: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-/// Presets for global previous/next sentence stepping shortcuts (works across apps without stealing focus).
 public enum StepHotKeyPreset: String, CaseIterable, Identifiable, Sendable {
     case controlShiftArrows
     case controlShiftVerticalArrows
@@ -79,6 +77,30 @@ public enum StepHotKeyPreset: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+public enum VoiceFollowHotKeyPreset: String, CaseIterable, Identifiable, Sendable {
+    case controlShiftSpace
+    case controlShiftP
+    case controlOptionP
+
+    public var id: String { rawValue }
+
+    public var displayTitle: String {
+        switch self {
+        case .controlShiftSpace: return "⌃⇧␣"
+        case .controlShiftP: return "⌃⇧P"
+        case .controlOptionP: return "⌃⌥P"
+        }
+    }
+
+    public var keyCode: UInt32 {
+        self == .controlShiftSpace ? UInt32(kVK_Space) : UInt32(kVK_ANSI_P)
+    }
+
+    public var carbonModifiers: UInt32 {
+        self == .controlOptionP ? UInt32(controlKey | optionKey) : UInt32(controlKey | shiftKey)
+    }
+}
+
 public struct HotKeyRegistrationResult: Equatable, Sendable {
     public let isRegistered: Bool
     public let statusMessage: String
@@ -90,7 +112,7 @@ public struct HotKeyRegistrationResult: Equatable, Sendable {
 }
 
 private enum HotKeySlot: Hashable {
-    case hide, stepPrevious, stepNext
+    case hide, stepPrevious, stepNext, voiceFollow
 }
 
 @MainActor
@@ -110,46 +132,6 @@ private final class HotKeyDispatcher {
 
     func unregisterHandler(id: UInt32) { handlers.removeValue(forKey: id) }
     func dispatch(id: UInt32) { handlers[id]?() }
-}
-
-private final class CarbonHotKeyStorage: @unchecked Sendable {
-    struct SlotEntry {
-        let hotKeyRef: EventHotKeyRef
-        let dispatcherID: UInt32
-    }
-
-    var slots: [HotKeySlot: SlotEntry] = [:]
-    var eventHandlerRef: EventHandlerRef?
-
-    func unregisterSlot(_ slot: HotKeySlot) -> UInt32? {
-        guard let entry = slots.removeValue(forKey: slot) else { return nil }
-        UnregisterEventHotKey(entry.hotKeyRef)
-        return entry.dispatcherID
-    }
-
-    func teardownAllCarbonHandles() -> [UInt32] {
-        let removedIDs = slots.values.map(\.dispatcherID)
-        for (_, entry) in slots {
-            UnregisterEventHotKey(entry.hotKeyRef)
-        }
-        slots.removeAll()
-        if let eventHandlerRef {
-            RemoveEventHandler(eventHandlerRef)
-            self.eventHandlerRef = nil
-        }
-        return removedIDs
-    }
-
-    deinit {
-        let orphanedIDs = teardownAllCarbonHandles()
-        if !orphanedIDs.isEmpty {
-            DispatchQueue.main.async {
-                MainActor.assumeIsolated {
-                    for id in orphanedIDs { HotKeyDispatcher.shared.unregisterHandler(id: id) }
-                }
-            }
-        }
-    }
 }
 
 private func carbonHotKeyEventCallback(
@@ -179,13 +161,21 @@ private func carbonHotKeyEventCallback(
     return noErr
 }
 
-/// Registers system-wide Carbon hotkeys (overlay hide/show and previous/next sentence stepping)
-/// from any active application without requiring Accessibility permissions.
 @MainActor
 public final class GlobalHotKeyManager {
-    nonisolated fileprivate static let hotKeySignature: OSType = 0x4E50_4854 // 'NPHT'
+    private struct SlotEntry {
+        let hotKeyRef: EventHotKeyRef
+        let dispatcherID: UInt32
+    }
 
-    private let storage = CarbonHotKeyStorage()
+    nonisolated private static func fourCharCode(_ ascii: String) -> OSType {
+        ascii.utf8.reduce(0) { ($0 << 8) | OSType($1) }
+    }
+
+    nonisolated fileprivate static let hotKeySignature: OSType = fourCharCode("NPHT")
+
+    private var slots: [HotKeySlot: SlotEntry] = [:]
+    private var eventHandlerRef: EventHandlerRef?
 
     public private(set) var currentPreset: HideHotKeyPreset?
     public private(set) var isRegistered: Bool = false
@@ -193,35 +183,51 @@ public final class GlobalHotKeyManager {
     public private(set) var currentStepPreset: StepHotKeyPreset?
     public private(set) var stepHotKeysRegistered: Bool = false
 
+    public private(set) var currentVoiceFollowPreset: VoiceFollowHotKeyPreset?
+    public private(set) var voiceFollowHotKeyRegistered: Bool = false
+
     public init() {}
+
+    isolated deinit {
+        unregisterAll()
+    }
 
     @discardableResult
     public func register(
         preset: HideHotKeyPreset,
         onTrigger: @escaping @MainActor () -> Void
     ) -> HotKeyRegistrationResult {
-        clearSlot(.hide)
         currentPreset = preset
-
-        if let installError = ensureSharedHandlerInstalled(failurePrefix: "全域隱藏／顯示快捷鍵事件處理器安裝失敗") {
-            isRegistered = false
-            return installError
-        }
-
-        let status = registerSlot(.hide, keyCode: preset.keyCode, modifiers: preset.carbonModifiers, handler: onTrigger)
-        guard status == noErr else {
-            isRegistered = false
-            return HotKeyRegistrationResult(
-                isRegistered: false,
-                statusMessage: "全域隱藏／顯示快捷鍵 \(preset.displayTitle) 註冊失敗（代碼 \(status)），可能與系統或其他軟體衝突，請嘗試切換其他組合鍵。"
-            )
-        }
-
-        isRegistered = true
-        return HotKeyRegistrationResult(
-            isRegistered: true,
-            statusMessage: "全域隱藏／顯示快捷鍵已啟用：\(preset.displayTitle)（無需輔助使用權限）"
+        let result = registerSingleSlot(
+            .hide,
+            keyCode: preset.keyCode,
+            modifiers: preset.carbonModifiers,
+            label: "全域隱藏／顯示快捷鍵",
+            displayTitle: preset.displayTitle,
+            successSuffix: "無需輔助使用權限",
+            onTrigger: onTrigger
         )
+        isRegistered = result.isRegistered
+        return result
+    }
+
+    @discardableResult
+    public func registerVoiceFollowHotKey(
+        preset: VoiceFollowHotKeyPreset,
+        onTrigger: @escaping @MainActor () -> Void
+    ) -> HotKeyRegistrationResult {
+        currentVoiceFollowPreset = preset
+        let result = registerSingleSlot(
+            .voiceFollow,
+            keyCode: preset.keyCode,
+            modifiers: preset.carbonModifiers,
+            label: "全域繼續／暫停跟讀快捷鍵",
+            displayTitle: preset.displayTitle,
+            successSuffix: "跨 App 不搶焦",
+            onTrigger: onTrigger
+        )
+        voiceFollowHotKeyRegistered = result.isRegistered
+        return result
     }
 
     @discardableResult
@@ -266,26 +272,61 @@ public final class GlobalHotKeyManager {
         stepHotKeysRegistered = false
     }
 
-    public func unregisterAll() {
-        let removedIDs = storage.teardownAllCarbonHandles()
-        for id in removedIDs { HotKeyDispatcher.shared.unregisterHandler(id: id) }
-        isRegistered = false
-        stepHotKeysRegistered = false
+    public func unregisterVoiceFollowHotKey() {
+        clearSlot(.voiceFollow)
+        voiceFollowHotKeyRegistered = false
     }
 
-    public func unregister() { unregisterAll() }
+    public func unregisterAll() {
+        for (_, entry) in slots {
+            UnregisterEventHotKey(entry.hotKeyRef)
+            HotKeyDispatcher.shared.unregisterHandler(id: entry.dispatcherID)
+        }
+        slots.removeAll()
+        if let eventHandlerRef {
+            RemoveEventHandler(eventHandlerRef)
+            self.eventHandlerRef = nil
+        }
+        isRegistered = false
+        stepHotKeysRegistered = false
+        voiceFollowHotKeyRegistered = false
+    }
 
-    // MARK: - Private Carbon Slot Helpers
+    private func registerSingleSlot(
+        _ slot: HotKeySlot,
+        keyCode: UInt32,
+        modifiers: UInt32,
+        label: String,
+        displayTitle: String,
+        successSuffix: String,
+        onTrigger: @escaping @MainActor () -> Void
+    ) -> HotKeyRegistrationResult {
+        clearSlot(slot)
+        if let installError = ensureSharedHandlerInstalled(failurePrefix: "\(label)事件處理器安裝失敗") {
+            return installError
+        }
+        let status = registerSlot(slot, keyCode: keyCode, modifiers: modifiers, handler: onTrigger)
+        guard status == noErr else {
+            return HotKeyRegistrationResult(
+                isRegistered: false,
+                statusMessage: "\(label) \(displayTitle) 註冊失敗（代碼 \(status)），可能與系統或其他軟體衝突，請嘗試切換其他組合鍵。"
+            )
+        }
+        return HotKeyRegistrationResult(
+            isRegistered: true,
+            statusMessage: "\(label)已啟用：\(displayTitle)（\(successSuffix)）"
+        )
+    }
 
     private func ensureSharedHandlerInstalled(failurePrefix: String) -> HotKeyRegistrationResult? {
-        guard storage.eventHandlerRef == nil else { return nil }
+        guard eventHandlerRef == nil else { return nil }
         var eventType = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         var handlerRef: EventHandlerRef?
         let status = InstallEventHandler(GetApplicationEventTarget(), carbonHotKeyEventCallback, 1, &eventType, nil, &handlerRef)
         guard status == noErr, let handlerRef else {
             return HotKeyRegistrationResult(isRegistered: false, statusMessage: "\(failurePrefix)（代碼 \(status)），請改用懸浮欄或選單列操作。")
         }
-        storage.eventHandlerRef = handlerRef
+        eventHandlerRef = handlerRef
         return nil
     }
 
@@ -304,13 +345,13 @@ public final class GlobalHotKeyManager {
             HotKeyDispatcher.shared.unregisterHandler(id: dispatcherID)
             return status
         }
-        storage.slots[slot] = .init(hotKeyRef: hotKeyRef, dispatcherID: dispatcherID)
+        slots[slot] = SlotEntry(hotKeyRef: hotKeyRef, dispatcherID: dispatcherID)
         return noErr
     }
 
     private func clearSlot(_ slot: HotKeySlot) {
-        if let removedID = storage.unregisterSlot(slot) {
-            HotKeyDispatcher.shared.unregisterHandler(id: removedID)
-        }
+        guard let entry = slots.removeValue(forKey: slot) else { return }
+        UnregisterEventHotKey(entry.hotKeyRef)
+        HotKeyDispatcher.shared.unregisterHandler(id: entry.dispatcherID)
     }
 }

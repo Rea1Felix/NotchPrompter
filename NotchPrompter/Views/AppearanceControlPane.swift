@@ -307,6 +307,16 @@ struct AppearanceControlPane: View {
                     )
                 }
 
+                alignedControlRow(label: "繼續／暫停跟讀") {
+                    ObsidianGlassSegmentedControl(
+                        selection: $coordinator.voiceFollowHotKeyPreset,
+                        options: VoiceFollowHotKeyPreset.allCases,
+                        isCompact: true,
+                        fillsWidth: true,
+                        titleForOption: { $0.displayTitle }
+                    )
+                }
+
                 HStack(spacing: 8) {
                     HStack(spacing: 5) {
                         Text("對螢幕擷取隱藏")
@@ -346,14 +356,8 @@ struct AppearanceControlPane: View {
                 }
                 .padding(.top, 1)
 
-                if !coordinator.hotKeyRegistered && !coordinator.hotKeyStatusMessage.isEmpty {
-                    Text(coordinator.hotKeyStatusMessage)
-                        .font(.system(size: 10.5))
-                        .foregroundStyle(obsidianRed)
-                }
-
-                if !coordinator.stepHotKeyRegistered && !coordinator.stepHotKeyStatusMessage.isEmpty {
-                    Text(coordinator.stepHotKeyStatusMessage)
+                ForEach(coordinator.hotKeyErrorMessages, id: \.self) { message in
+                    Text(message)
                         .font(.system(size: 10.5))
                         .foregroundStyle(obsidianRed)
                 }

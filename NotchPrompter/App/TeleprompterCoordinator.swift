@@ -4,7 +4,6 @@ import NotchPrompterCore
 import Observation
 import SwiftUI
 
-/// Mutually exclusive session states preventing contradictory boolean combinations.
 public enum PrompterSessionState: Equatable, Sendable {
     case idle
     case manual
@@ -12,8 +11,6 @@ public enum PrompterSessionState: Equatable, Sendable {
     case paused
 }
 
-/// Central @MainActor coordinator driving script segmentation, speech preflight,
-/// on-device ASR matching, fused notch panel visibility, prismatic glow state, and global hotkeys.
 @MainActor
 @Observable
 public final class TeleprompterCoordinator {
@@ -73,17 +70,13 @@ public final class TeleprompterCoordinator {
     public private(set) var availableScreens: [ScreenDescriptor] = []
 
     public var hotKeyPreset: HideHotKeyPreset = .controlShiftH {
-        didSet {
-            guard hotKeyPreset != oldValue else { return }
-            applyHotKeyPreset(hotKeyPreset)
-        }
+        didSet { if hotKeyPreset != oldValue { applyHotKeyPreset(hotKeyPreset) } }
     }
-
     public var stepHotKeyPreset: StepHotKeyPreset = .controlShiftArrows {
-        didSet {
-            guard stepHotKeyPreset != oldValue else { return }
-            applyStepHotKeyPreset(stepHotKeyPreset)
-        }
+        didSet { if stepHotKeyPreset != oldValue { applyStepHotKeyPreset(stepHotKeyPreset) } }
+    }
+    public var voiceFollowHotKeyPreset: VoiceFollowHotKeyPreset = .controlShiftSpace {
+        didSet { if voiceFollowHotKeyPreset != oldValue { applyVoiceFollowHotKeyPreset(voiceFollowHotKeyPreset) } }
     }
 
     public var excludeFromCaptureAuxiliary: Bool = false {
@@ -91,10 +84,19 @@ public final class TeleprompterCoordinator {
     }
 
     public private(set) var statusMessage: String = "尚未開始提詞，請先確認麥克風與語言模型狀態。"
-    public private(set) var hotKeyStatusMessage: String = ""
-    public private(set) var hotKeyRegistered: Bool = false
-    public private(set) var stepHotKeyStatusMessage: String = ""
-    public private(set) var stepHotKeyRegistered: Bool = false
+    private var hideHotKeyResult = HotKeyRegistrationResult(isRegistered: false, statusMessage: "")
+    private var stepHotKeyResult = HotKeyRegistrationResult(isRegistered: false, statusMessage: "")
+    private var voiceFollowHotKeyResult = HotKeyRegistrationResult(isRegistered: false, statusMessage: "")
+    public var hotKeyRegistered: Bool { hideHotKeyResult.isRegistered }
+    public var hotKeyStatusMessage: String { hideHotKeyResult.statusMessage }
+    public var stepHotKeyRegistered: Bool { stepHotKeyResult.isRegistered }
+    public var stepHotKeyStatusMessage: String { stepHotKeyResult.statusMessage }
+    public var voiceFollowHotKeyRegistered: Bool { voiceFollowHotKeyResult.isRegistered }
+    public var voiceFollowHotKeyStatusMessage: String { voiceFollowHotKeyResult.statusMessage }
+    public var hotKeyErrorMessages: [String] {
+        [hideHotKeyResult, stepHotKeyResult, voiceFollowHotKeyResult]
+            .compactMap { !$0.isRegistered && !$0.statusMessage.isEmpty ? $0.statusMessage : nil }
+    }
     public private(set) var currentOverlayHeight: CGFloat = OverlaySizeLimits.defaultHeight
     public private(set) var audioLevel: Float = 0
     public private(set) var engineState: SpeechEngineState = .idle
@@ -134,6 +136,7 @@ public final class TeleprompterCoordinator {
     private let matcher: TeleprompterMatcher
 
     private var activeSpeechEpoch: Int = 0
+    private var voiceStartGeneration: Int = 0
     private var lastMeasuredOverlayHeight: CGFloat = OverlaySizeLimits.defaultHeight
     private var isDownloadTaskRunning = false
 
@@ -167,9 +170,8 @@ public final class TeleprompterCoordinator {
         setupSpeechCallbacks()
         applyHotKeyPreset(self.hotKeyPreset)
         applyStepHotKeyPreset(self.stepHotKeyPreset)
+        applyVoiceFollowHotKeyPreset(self.voiceFollowHotKeyPreset)
     }
-
-    // MARK: - Preflight & Permissions
 
     public func refreshPreflight() async {
         preflight.microphone = preflightService.currentMicrophoneStatus()
@@ -208,8 +210,6 @@ public final class TeleprompterCoordinator {
         }
     }
 
-    // MARK: - Script & Display Configuration
-
     public func loadSampleScript(_ preset: SampleScriptPreset) {
         selectedLanguage = preset.language
         scriptText = preset.text
@@ -234,21 +234,19 @@ public final class TeleprompterCoordinator {
     }
 
     public func applyHotKeyPreset(_ preset: HideHotKeyPreset) {
-        let result = hotKeyManager.register(preset: preset) { [weak self] in
-            self?.toggleOverlayFromHotKey()
-        }
-        hotKeyRegistered = result.isRegistered
-        hotKeyStatusMessage = result.statusMessage
+        hideHotKeyResult = hotKeyManager.register(preset: preset) { [weak self] in self?.toggleOverlayFromHotKey() }
     }
 
     public func applyStepHotKeyPreset(_ preset: StepHotKeyPreset) {
-        let result = hotKeyManager.registerStepHotKeys(
+        stepHotKeyResult = hotKeyManager.registerStepHotKeys(
             preset: preset,
             onPrevious: { [weak self] in self?.handleGlobalStepPreviousHotKey() },
             onNext: { [weak self] in self?.handleGlobalStepNextHotKey() }
         )
-        stepHotKeyRegistered = result.isRegistered
-        stepHotKeyStatusMessage = result.statusMessage
+    }
+
+    public func applyVoiceFollowHotKeyPreset(_ preset: VoiceFollowHotKeyPreset) {
+        voiceFollowHotKeyResult = hotKeyManager.registerVoiceFollowHotKey(preset: preset) { [weak self] in self?.toggleVoiceFollowFromHotKey() }
     }
 
     public func increaseFontSize() { appearance.increaseFontSize() }
@@ -277,8 +275,6 @@ public final class TeleprompterCoordinator {
         currentOverlayHeight = panelController.currentVisualHeight
     }
 
-    // MARK: - Prompter Lifecycle
-
     public func startVoicePrompter() async {
         await startVoicePrompterInternal(resetIfCompleted: true)
     }
@@ -295,6 +291,7 @@ public final class TeleprompterCoordinator {
             syncCursorFromMatcher(pulse: false)
         }
 
+        voiceStartGeneration &+= 1
         matcher.setLocked(true)
         activeSpeechEpoch = matcher.sessionEpoch
         sessionState = .manual
@@ -306,15 +303,26 @@ public final class TeleprompterCoordinator {
     }
 
     public func toggleOverlayFromHotKey() {
-        if isOverlayVisible { hideOverlayInternal(triggeredByHotKey: true) } else { showOverlayFromHotKey() }
+        if isOverlayVisible { hideOverlayInternal(triggeredByHotKey: true) } else { restoreOverlayPaused(triggeredByHotKey: true) }
     }
 
     public func hideOverlay() { hideOverlayInternal(triggeredByHotKey: false) }
-    public func showOverlayFromHotKey() { restoreOverlayPaused(triggeredByHotKey: true) }
-    public func showOverlayFromMenuBar() { restoreOverlayPaused(triggeredByHotKey: false) }
+
+    public func restoreOverlayPaused(triggeredByHotKey: Bool = false) {
+        guard !sentences.isEmpty else {
+            statusMessage = "講稿內容為空，請先開啟主視窗輸入講稿。"
+            return
+        }
+
+        transitionToPaused(stopEngine: false)
+        isOverlayVisible = true
+        showOverlay()
+        let prefix = triggeredByHotKey ? "已透過快捷鍵恢復顯示提詞視窗" : "已恢復顯示提詞視窗"
+        statusMessage = "\(prefix)（暫停於第 \(displaySentenceNumber) / \(sentences.count) 句，按 \(voiceFollowHotKeyPreset.displayTitle) 繼續跟讀）。"
+    }
 
     public func toggleOverlayVisibilityFromMainWindow() {
-        if isOverlayVisible { hideOverlay() } else { showOverlayFromMenuBar() }
+        if isOverlayVisible { hideOverlay() } else { restoreOverlayPaused() }
     }
 
     public func pauseVoiceFollow() {
@@ -325,6 +333,17 @@ public final class TeleprompterCoordinator {
 
     public func resumeVoiceFollow() {
         Task { [weak self] in await self?.startVoicePrompterInternal(resetIfCompleted: false) }
+    }
+
+    public func toggleVoiceFollowFromHotKey() {
+        guard !isStartingVoice else { return }
+        if isVoiceFollowing && isOverlayVisible { pauseVoiceFollow(); return }
+        guard !sentences.isEmpty else {
+            statusMessage = "講稿內容為空，請先輸入至少一句講稿。"
+            return
+        }
+        let shouldReset = (sessionState == .idle)
+        Task { [weak self] in await self?.startVoicePrompterInternal(resetIfCompleted: shouldReset) }
     }
 
     public func stepNext() {
@@ -355,6 +374,7 @@ public final class TeleprompterCoordinator {
     }
 
     public func stopSession() {
+        voiceStartGeneration &+= 1
         matcher.setLocked(true)
         sessionState = .idle
         isOverlayVisible = false
@@ -368,14 +388,13 @@ public final class TeleprompterCoordinator {
     }
 
     public func cleanupBeforeTermination() {
+        voiceStartGeneration &+= 1
         matcher.setLocked(true)
         isOverlayHovered = false
         panelController.hide()
         hotKeyManager.unregisterAll()
         Task { [speechEngine] in await speechEngine.stop() }
     }
-
-    // MARK: - Computed Status Text
 
     public var displaySentenceNumber: Int { readingContext.displayNumber }
 
@@ -391,8 +410,6 @@ public final class TeleprompterCoordinator {
         case .idle: return "待機中（共 \(sentences.count) 句）"
         }
     }
-
-    // MARK: - Private Logic
 
     private func bindPanelCallbacks(_ controller: PrompterPanelController) {
         controller.onAvailableScreensChanged = { [weak self] in
@@ -422,6 +439,7 @@ public final class TeleprompterCoordinator {
     }
 
     private func transitionToPaused(stopEngine: Bool) {
+        voiceStartGeneration &+= 1
         matcher.setLocked(true)
         activeSpeechEpoch = matcher.sessionEpoch
         sessionState = .paused
@@ -472,21 +490,6 @@ public final class TeleprompterCoordinator {
         }
     }
 
-    private func restoreOverlayPaused(triggeredByHotKey: Bool) {
-        guard !sentences.isEmpty else {
-            statusMessage = "講稿內容為空，請先開啟主視窗輸入講稿。"
-            return
-        }
-
-        // Restoring via hotkey or menu bar ALWAYS starts in paused + locked state so cursor never jumps unexpectedly.
-        transitionToPaused(stopEngine: false)
-        isOverlayVisible = true
-        showOverlay()
-        statusMessage = triggeredByHotKey
-            ? "已透過快捷鍵恢復顯示提詞視窗（目前為暫停狀態，位於第 \(displaySentenceNumber) / \(sentences.count) 句）。"
-            : "已恢復顯示提詞視窗（目前為暫停狀態，位於第 \(displaySentenceNumber) / \(sentences.count) 句）。"
-    }
-
     private func startVoicePrompterInternal(resetIfCompleted: Bool) async {
         guard !isStartingVoice else { return }
         guard !sentences.isEmpty else {
@@ -519,31 +522,31 @@ public final class TeleprompterCoordinator {
             syncCursorFromMatcher(pulse: false)
         }
 
+        voiceStartGeneration &+= 1
+        let generation = voiceStartGeneration
         sessionState = .voiceFollowing
         isOverlayVisible = true
         matcher.setLocked(false)
-        let startEpoch = matcher.sessionEpoch
-        activeSpeechEpoch = startEpoch
+        activeSpeechEpoch = matcher.sessionEpoch
 
         showOverlay()
         statusMessage = "正在啟動裝置端語音跟讀…"
 
         do {
             try await speechEngine.start(language: selectedLanguage, contextualHints: ContextualHintExtractor.extract(from: sentences))
-            // Guard against hide/pause/stop occurring while SpeechAnalyzer was starting.
-            if !isSessionActive || !isOverlayVisible || sessionState != .voiceFollowing || matcher.sessionEpoch != startEpoch {
+            guard isOverlayVisible, sessionState == .voiceFollowing, voiceStartGeneration == generation else {
                 await speechEngine.stop()
                 return
             }
             statusMessage = "語音跟讀中（\(selectedLanguage.displayName)｜第 \(displaySentenceNumber) / \(sentences.count) 句）"
         } catch {
+            guard isOverlayVisible, sessionState == .voiceFollowing, voiceStartGeneration == generation else { return }
             transitionToPaused(stopEngine: false)
             statusMessage = "無法啟動語音辨識：\(error.localizedDescription)（已維持暫停狀態，仍可手動操作）"
         }
     }
 
     private func hideOverlayInternal(triggeredByHotKey: Bool) {
-        // Lock matcher synchronously first so in-flight callbacks from before hide cannot advance cursor.
         isOverlayVisible = false
         isOverlayHovered = false
         transitionToPaused(stopEngine: true)

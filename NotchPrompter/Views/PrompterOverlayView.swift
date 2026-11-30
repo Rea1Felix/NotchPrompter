@@ -1,9 +1,6 @@
 import NotchPrompterCore
 import SwiftUI
 
-/// Pitch-black notch-fused teleprompter overlay with restrained 4-layer prismatic glow,
-/// top-pinned 3-column contextual reading stage beneath the camera notch, dual long-text
-/// overflow handling (auto-expand or auto-fit scale), and a hover-revealed glass control dock.
 public struct PrompterOverlayView: View {
     public let coordinator: TeleprompterCoordinator
     public let manualPhase: Double?
@@ -132,7 +129,7 @@ public struct PrompterOverlayView: View {
         Button { coordinator.resumeVoiceFollow() } label: {
             HStack(spacing: 5) {
                 Image(systemName: "play.fill").font(.system(size: 9, weight: .semibold))
-                Text("已暫停 · 點擊繼續跟讀").font(.system(size: 11, weight: .medium))
+                Text("已暫停 · 按 \(coordinator.voiceFollowHotKeyPreset.displayTitle) 或點擊繼續跟讀").font(.system(size: 11, weight: .medium))
             }
             .foregroundStyle(Color(red: 0.99, green: 0.72, blue: 0.38))
             .padding(.horizontal, 12)
@@ -150,8 +147,6 @@ public struct PrompterOverlayView: View {
         }
         .buttonStyle(.plain)
     }
-
-    // MARK: - Top Rows
 
     private var dockedNotchEarRow: some View {
         let earHeight = max(32, coordinator.notchMetrics.notchHeight)
@@ -231,8 +226,6 @@ public struct PrompterOverlayView: View {
                 ), lineWidth: 0.75))
         }
     }
-
-    // MARK: - Top-Pinned 3-Column Contextual Reading Stage
 
     @ViewBuilder
     private func readingStage(
@@ -502,8 +495,6 @@ public struct PrompterOverlayView: View {
         ObsidianGlassProgressBar(fraction: coordinator.readingContext.progressFraction, height: 2.5)
     }
 
-    // MARK: - Hover Glass Dock
-
     private var hoverGlassDock: some View {
         HStack(spacing: 6) {
             ObsidianGlassIconButton(
@@ -514,13 +505,13 @@ public struct PrompterOverlayView: View {
             ) { coordinator.stepPrevious() }
 
             if coordinator.isVoiceFollowing && !coordinator.isPaused {
-                ObsidianGlassIconButton(systemName: "pause.fill", helpText: "暫停跟讀", size: 26, isAccent: true) {
+                ObsidianGlassIconButton(systemName: "pause.fill", helpText: "暫停跟讀（\(coordinator.voiceFollowHotKeyPreset.displayTitle)）", size: 26, isAccent: true) {
                     coordinator.pauseVoiceFollow()
                 }
             } else {
                 ObsidianGlassIconButton(
                     systemName: "play.fill",
-                    helpText: "繼續語音跟讀",
+                    helpText: "繼續語音跟讀（\(coordinator.voiceFollowHotKeyPreset.displayTitle)）",
                     size: 26,
                     isAccent: true,
                     isDisabled: coordinator.sentences.isEmpty
